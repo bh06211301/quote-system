@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>穎昱生技報價單</title>
+
+<!-- LINE 分享預覽用（靜態值；實際依報價內容客製化的版本由 Worker /q/:token/og 端點提供）-->
+<meta property="og:title" content="穎昱生技報價單">
+<meta property="og:description" content="點連結看報價內容與產品詳細介紹">
+<!-- og:image 先留佔位，待使用者提供公司 logo 圖檔後補上實際路徑（例如 ./assets/og-logo.png） -->
+<!-- <meta property="og:image" content="./assets/og-logo.png"> -->
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="./shared/style.css">
+</head>
+<body>
+
+<div class="app-frame" id="app">
+  <header class="brand-bar">
+    <div class="brand">
+      <span class="zh">穎昱生技</span>
+      <span class="en">YINGYU BIOTECH</span>
+    </div>
+    <span class="title">報價單</span>
+  </header>
+  <div id="content" class="state-wrap">
+    <span class="msg">載入中…</span>
+  </div>
+</div>
+
+<script src="./shared/api.js"></script>
+<script src="./shared/watermark.js"></script>
+<script>
+'use strict';
+
+// LINE 下單連結：使用者尚未提供，先留變數，之後把網址貼進來即可生效
+const LINE_LINK = '';
+const CALL_NUMBER = '0908299001';
+
+const qs = new URLSearchParams(location.search);
+const token = qs.get('t') || '';
+const appEl = document.getElementById('app');
+const contentEl = document.getElementById('content');
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function originLabel(origin) {
+  if (!origin) return '';
+  return origin.split('（')[0];
+}
+
+// 整張備註第一行若是「簽約方案：合約金額 X 萬...回饋 Y%」，拆成頂部小標籤＋備註加粗首行
+function parseContractTag(remark) {
+  const lines = String(remark || '').split('\n').filter(Boolean);
+  if (!lines.length) return { tag: null, lines: [] };
+  const m = lines[0].match(/簽約方案[:：]\s*合約金額\s*([\d.]+)\s*萬.*?回饋\s*([\d.]+)%/);
+  return { tag: m ? `簽約 ${m[1]}萬・回饋${m[2]}%` : null, lines };
+}
+
+function itemCardHtml(item, token) {
+  const id = (item.檔名 || item.產品ID + '.json').replace(/\.json$/i, '');
+  const href = `p.html?t=${encodeURIComponent(token)}&id=${encodeURIComponent(id)}`;
+  const origin = originLabel(item.產地);
+  const tags = (item.特色標籤 || []).map((t) => `<span class="dash-chip">${escapeHtml(t)}</span>`).join('');
+  const giftHtml = item.搭贈
+    ? `<span class="gift-val">${escapeHtml(item.搭贈)}</span>`
+    : `<span class="gift-none">—</span>`;
+  const subBits = [];
+  if (item.建議售價 != null) subBits.push(`建議售價 ${item.建議售價.toLocaleString()}`);
+  if (item.實際成本 != null) subBits.push(`實際成本 ${item.實際成本.toLocaleString()}`);
+
+  return `
+    <a class="item-link" href="${href}">
+      <div class="item-top-row">
+        <span class="pname">${escapeHtml(item.品名)}</span>
+        ${origin ? `<span class="badge-outline">${escapeHtml(origin)}</span>` : ''}
+      </div>
+      <div class="item-media">
+        <div class="thumb">${item.產品圖片 ? `<img src="${escapeHtml(item.產品圖片)}" alt="">` : '產品圖'}</div>
+        <div class="info">
+          <span class="fullname">${escapeHtml(item.品名)}<span class="spec">　${escapeHtml(item.顯示規格 || '')}</span></span>
+          <div class="feature-row">${tags}</div>
+        </div>
+      </div>
+      <div class="price-grid">
+        <div class="col"><span class="lbl">進價</span><span class="val">${item.報價單價.toLocaleString()}</span></div>
+        <div class="col"><span class="lbl">搭贈</span>${giftHtml}</div>
+        <div class="col"><span class="lbl">每盒毛利</span><span class="val" style="color:var(--green)">${item.毛利 != null ? item.毛利.toLocaleString() : '—'}</span></div>
+      </div>
+      <div class="item-sub-row">
+        <span>${escapeHtml(subBits.join('・'))}</span>
+        <span class="more">成分・劑量・影片
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+        </span>
+      </div>
+    </a>`;
+}
+
+function render(quote) {
+  const { tag, lines } = parseContractTag(quote.整張備註);
+  const remarkHtml = lines.map((line, i) => {
+    const m = i === 0 ? line.match(/^(簽約方案[:：])(.*)$/) : null;
+    const body = m ? `<b style="color:var(--blue)">${escapeHtml(m[1])}</b>${escapeHtml(m[2])}` : escapeHtml(line);
+    return `<span class="line">${body}</span>`;
+  }).join('');
+
+  contentEl.outerHTML = `
+    <div id="content">
+      <section class="quote-hero">
+        <h1>${escapeHtml(quote.店名)}　敬啟</h1>
+        <div class="quote-tags">
+          <span class="pill">${quote.品項.length} 項產品</span>
+          ${tag ? `<span class="pill">${escapeHtml(tag)}</span>` : ''}
+        </div>
+        <span style="font-size:13px;color:var(--sub)">點產品卡片可看成分、劑量與說明影片</span>
+      </section>
+      <main class="body-scroll">
+        <div class="quote-items">
+          ${quote.品項.map((it) => itemCardHtml(it, token)).join('')}
+          ${lines.length ? `<section class="remark-box"><span class="title">備註</span>${remarkHtml}<span style="font-size:12px;color:var(--sub)">本公司不經營網路通路，價格穩定有保障。</span></section>` : ''}
+        </div>
+      </main>
+      <footer class="action-bar">
+        <a class="btn btn-primary" href="tel:${CALL_NUMBER}">撥打 ${CALL_NUMBER.replace(/(\d{4})(\d{3})(\d{3})/, '$1-$2-$3')}</a>
+        ${LINE_LINK
+          ? `<a class="btn btn-line" href="${escapeHtml(LINE_LINK)}" target="_blank" rel="noopener">LINE 我下單</a>`
+          : `<button class="btn btn-line disabled" type="button" onclick="alert('LINE 連結尚未設定，請先撥電話聯絡業務')">LINE 我下單</button>`}
+      </footer>
+      <span class="footer-note" style="padding:0 16px 14px">訂購專線 (02)2695-7403・傳真 (02)2695-7726</span>
+    </div>`;
+
+  renderWatermark(appEl, `僅供 ${quote.店名} 參考　${quote.日期}`);
+}
+
+function renderState(msg, sub) {
+  contentEl.innerHTML = `<span class="msg">${escapeHtml(msg)}</span>${sub ? `<span class="sub">${escapeHtml(sub)}</span>` : ''}`;
+}
+
+if (!token) {
+  renderState('缺少報價連結參數', '請確認連結是否完整（需包含 ?t=）');
+} else {
+  QuoteAPI.getQuote(token)
+    .then(render)
+    .catch((err) => {
+      if (err && err.status === 404) {
+        renderState('此報價已失效，請聯絡業務');
+      } else {
+        renderState('讀取報價失敗，請稍後再試', (err && err.message) || '');
+      }
+    });
+}
+</script>
+</body>
+</html>

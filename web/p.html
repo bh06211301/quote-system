@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>產品詳細頁</title>
+
+<!-- LINE 分享預覽用（靜態值；實際依產品內容客製化的版本由 Worker 端提供）-->
+<meta property="og:title" content="穎昱生技報價單">
+<meta property="og:description" content="點連結看產品成分、劑量與說明影片">
+<!-- og:image 先留佔位，待使用者提供公司 logo 圖檔後補上實際路徑（例如 ./assets/og-logo.png） -->
+<!-- <meta property="og:image" content="./assets/og-logo.png"> -->
+
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<link rel="stylesheet" href="./shared/style.css">
+</head>
+<body>
+
+<div class="app-frame" id="app">
+  <header class="back-bar" id="backBar">
+    <a class="back-link" id="backLink" href="q.html">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      回報價單
+    </a>
+  </header>
+  <div id="content" class="state-wrap">
+    <span class="msg">載入中…</span>
+  </div>
+</div>
+
+<script src="./shared/api.js"></script>
+<script src="./shared/watermark.js"></script>
+<script>
+'use strict';
+
+const qs = new URLSearchParams(location.search);
+const token = qs.get('t') || '';
+const productId = qs.get('id') || '';
+const appEl = document.getElementById('app');
+const contentEl = document.getElementById('content');
+const backHref = `q.html?t=${encodeURIComponent(token)}${QuoteAPI.isMock ? '&mock=1' : ''}`;
+document.getElementById('backLink').href = backHref;
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function youtubeEmbedSrc(v) {
+  if (!v) return '';
+  if (/^https?:\/\//i.test(v)) {
+    const m = v.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{6,})/);
+    return m ? `https://www.youtube.com/embed/${m[1]}` : v;
+  }
+  return `https://www.youtube.com/embed/${v}`;
+}
+
+function featureSectionHtml(list) {
+  if (!list || !list.length) return '';
+  const items = list.map((f, i) => `
+    <div class="feature-item">
+      <span class="num c${i % 2}">${i + 1}</span>
+      <div class="txt">
+        <span class="ft-title">${escapeHtml(f.標題)}</span>
+        <span class="ft-desc">${escapeHtml(f.說明)}</span>
+      </div>
+    </div>`).join('');
+  return `<section class="section-card"><h2>功能重點</h2>${items}</section>`;
+}
+
+function doseSectionHtml(dose) {
+  if (!dose) return '';
+  return `
+    <section class="section-card">
+      <h2>建議用量</h2>
+      <div class="dose-grid">
+        <div class="dose-box"><span class="lbl">每日</span><span class="val">${escapeHtml(dose.每日 || '—')}</span></div>
+        <div class="dose-box"><span class="lbl">服用時間</span><span class="val">${escapeHtml(dose.時間 || '—')}</span></div>
+      </div>
+      ${dose.適用 ? `<span class="dose-note">適用：${escapeHtml(dose.適用)}</span>` : ''}
+      ${dose.補充 ? `<span class="dose-note">${escapeHtml(dose.補充)}</span>` : ''}
+    </section>`;
+}
+
+function ingredientSectionHtml(list) {
+  if (!list || !list.length) return '';
+  const visible = list.slice(0, 8);
+  const rest = list.slice(8);
+  const rowHtml = (ing) => `<div class="ingredient-row"><span>${escapeHtml(ing.名稱)}</span><b>${escapeHtml(ing.劑量)}</b></div>`;
+  return `
+    <section class="section-card">
+      <h2>每粒成分</h2>
+      <div id="ingredientsVisible">${visible.map(rowHtml).join('')}</div>
+      ${rest.length ? `
+        <div id="ingredientsRest" style="display:none">${rest.map(rowHtml).join('')}</div>
+        <button class="expand-btn" type="button" id="expandIngBtn">展開全部 ${list.length} 項成分</button>
+      ` : ''}
+    </section>`;
+}
+
+function researchSectionHtml(list) {
+  if (!list || !list.length) return '';
+  const items = list.map((r) => `
+    <div class="research-item">
+      <span class="point">${escapeHtml(r.重點)}</span>
+      ${r.說明 ? `<span class="desc">${escapeHtml(r.說明)}</span>` : ''}
+      ${r.出處 ? (r.連結
+        ? `<a class="src" href="${escapeHtml(r.連結)}" target="_blank" rel="noopener">${escapeHtml(r.出處)}</a>`
+        : `<span class="src">${escapeHtml(r.出處)}</span>`) : ''}
+    </div>`).join('');
+  return `<section class="section-card"><h2>研究重點</h2>${items}</section>`;
+}
+
+function compareSectionHtml(cmp) {
+  if (!cmp || !cmp.列 || !cmp.列.length) return '';
+  const rows = cmp.列.map((row) => `
+    <div class="compare-row">
+      <span class="item">${escapeHtml(row.項目)}</span>
+      <b class="us">${escapeHtml(row.本品)}</b>
+      <span class="them">${escapeHtml(row.對方)}</span>
+    </div>`).join('');
+  return `
+    <section class="section-card">
+      <h2>跟同類產品比</h2>
+      ${cmp.對象 ? `<span class="compare-sub">比較對象：${escapeHtml(cmp.對象)}</span>` : ''}
+      <div class="compare-head"><span></span><span class="us">本品</span><span class="them">對方</span></div>
+      ${rows}
+    </section>`;
+}
+
+function render(p) {
+  const videoSrc = youtubeEmbedSrc(p.影片);
+  contentEl.outerHTML = `
+    <div id="content">
+      <section class="hero-section">
+        <div class="product-photo">${p.產品圖片 ? `<img src="${escapeHtml(p.產品圖片)}" alt="">` : '產品照片'}</div>
+        <div class="quote-tags">
+          ${p.產地 ? `<span class="badge-outline">${escapeHtml(p.產地.split('（')[0])}</span>` : ''}
+          ${p.顯示規格 ? `<span class="badge-outline faint">${escapeHtml(p.顯示規格)}</span>` : ''}
+        </div>
+        <h1>${escapeHtml(p.產品名稱)}</h1>
+        ${p.一句話定位 ? `<span class="hero-sub">${escapeHtml(p.一句話定位)}</span>` : ''}
+        <div class="price-grid">
+          <div class="col"><span class="lbl">您的進價</span><span class="val">${p.報價單價.toLocaleString()}</span></div>
+          <div class="col"><span class="lbl">搭贈</span>${p.搭贈 ? `<span class="val plain" style="color:var(--red)">${escapeHtml(p.搭贈)}</span>` : `<span class="gift-none">—</span>`}</div>
+          <div class="col"><span class="lbl">建議售價</span><span class="val plain">${p.建議售價 != null ? p.建議售價.toLocaleString() : '—'}</span></div>
+        </div>
+      </section>
+      <main class="body-scroll">
+        <div class="main-sections">
+          ${videoSrc ? `
+            <section class="section-card">
+              <h2>說明影片</h2>
+              <div class="video-wrap"><iframe src="${escapeHtml(videoSrc)}" title="說明影片" allowfullscreen loading="lazy"></iframe></div>
+            </section>` : ''}
+          ${featureSectionHtml(p.功能重點)}
+          ${doseSectionHtml(p.建議用量)}
+          ${ingredientSectionHtml(p.成分)}
+          ${researchSectionHtml(p.研究)}
+          ${compareSectionHtml(p.競品比較)}
+        </div>
+      </main>
+      <footer class="action-bar">
+        <a class="btn btn-outline" href="${backHref}">回報價單</a>
+        ${LINE_LINK_P
+          ? `<a class="btn btn-line" href="${escapeHtml(LINE_LINK_P)}" target="_blank" rel="noopener">LINE 詢問</a>`
+          : `<button class="btn btn-line disabled" type="button" onclick="alert('LINE 連結尚未設定，請先透過報價頁撥電話聯絡業務')">LINE 詢問</button>`}
+      </footer>
+    </div>`;
+
+  const expandBtn = document.getElementById('expandIngBtn');
+  if (expandBtn) {
+    expandBtn.addEventListener('click', () => {
+      document.getElementById('ingredientsRest').style.display = '';
+      expandBtn.remove();
+    });
+  }
+
+  QuoteAPI.getQuote(token).then((q) => {
+    renderWatermark(appEl, `僅供 ${q.店名} 參考　${q.日期}`);
+  }).catch(() => {});
+}
+
+function renderState(msg, sub) {
+  contentEl.innerHTML = `<span class="msg">${escapeHtml(msg)}</span>${sub ? `<span class="sub">${escapeHtml(sub)}</span>` : ''}`;
+}
+
+// LINE 詢問連結：使用者尚未提供，先留變數
+const LINE_LINK_P = '';
+
+if (!token || !productId) {
+  renderState('缺少連結參數', '請確認連結是否完整（需包含 ?t= 與 ?id=）');
+} else {
+  QuoteAPI.getProduct(token, productId)
+    .then(render)
+    .catch((err) => {
+      if (err && err.status === 404) {
+        renderState('此報價已失效，請聯絡業務');
+      } else {
+        renderState('讀取產品資料失敗，請稍後再試', (err && err.message) || '');
+      }
+    });
+}
+</script>
+</body>
+</html>

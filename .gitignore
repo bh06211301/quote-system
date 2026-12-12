@@ -1,0 +1,17 @@
+# quote-system — repo 是公開的，GitHub Pages 只需要 web/ 這份前端；data/appsheet/design 不公開
+# （內部資料與設計稿）
+/data/
+/appsheet/
+/design/
+
+# 內部文件（規格、分批任務、系統筆記）——repo 公開，不放對外曝光
+/CLAUDE.md
+/SPEC.md
+/TASKS.md
+/TASKS-batch3.md
+/web/README.md
+
+# 本機測試殘留
+/web/test-output/
+.DS_Store
+Thumbs.db

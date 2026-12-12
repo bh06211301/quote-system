@@ -1,0 +1,1206 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>手機報價工具</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+  :root{
+    --blue:#1E4FB8; --blue-dark:#163C8C; --blue-bg:#EAF0FC;
+    --red:#C2253D; --red-bg:#FDECEF; --red-border:#F2B5BF;
+    --green:#11763D; --green-bg:#E7F6EC;
+    --amber-text:#9A4A00; --amber-bg:#FFF1DE;
+    --ink:#1B2333; --sub:#5A6478; --faint:#8A93A6;
+    --line:#E3E7EF; --line2:#EEF1F6; --card-line:#C9D3E6;
+    --page-bg:#F3F5F9; --panel-bg:#F6F8FB; --chip-bg:#EEF2F8;
+    --line-green:#06C755;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0;background:#D8DEE9}
+  body{font-family:'Noto Sans TC',sans-serif;color:var(--ink)}
+  button,input,textarea{font-family:inherit}
+  a{color:var(--blue);text-decoration:none}
+  .app-frame{max-width:430px;margin:0 auto;min-height:100vh;background:var(--page-bg);display:flex;flex-direction:column;position:relative}
+  .screen{display:none;flex-direction:column;flex:1;min-height:100vh}
+  .screen.active{display:flex}
+  header.bar{background:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);gap:8px}
+  header.bar h1{margin:0;font-size:18px;font-weight:700;flex:1;text-align:center}
+  .icon-btn{min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;background:none;border:none;color:var(--ink);cursor:pointer}
+  .text-btn{min-height:44px;display:flex;align-items:center;font-size:15px;background:none;border:none;color:var(--ink);cursor:pointer;padding:0 4px}
+  .link-btn{color:var(--blue);font-weight:500;font-size:14px}
+
+  /* 選店家 */
+  .search-box{display:flex;align-items:center;gap:8px;height:46px;background:#F1F3F7;border-radius:12px;padding:0 12px}
+  .search-box input{flex:1;border:none;background:transparent;font-size:16px;outline:none;color:var(--ink)}
+  .segmented{display:grid;grid-template-columns:repeat(3,1fr);background:#F1F3F7;border-radius:10px;padding:3px;gap:3px}
+  .segmented button{min-height:36px;border:none;border-radius:8px;background:transparent;color:var(--sub);font-size:14px;cursor:pointer}
+  .segmented button.on{background:#fff;color:var(--blue);font-weight:700;box-shadow:0 1px 3px rgba(20,35,70,.12)}
+  .section-title{margin:0;padding:14px 16px 6px;font-size:13px;font-weight:700;color:var(--sub)}
+  .store-list{background:#fff;display:flex;flex-direction:column}
+  .store-row{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line2);min-height:44px;cursor:pointer;background:none;border-left:none;border-right:none;border-top:none;width:100%;text-align:left;color:var(--ink)}
+  .store-row:last-child{border-bottom:none}
+  .store-name-row{display:flex;gap:6px;align-items:center}
+  .store-name{font-size:16px;font-weight:700}
+  .tag{font-size:11px;font-weight:500;padding:1px 7px;border-radius:999px}
+  .tag.dev{color:var(--amber-text);background:var(--amber-bg)}
+  .tag.official{color:var(--green);background:var(--green-bg)}
+  .store-sub{font-size:12px;color:var(--sub)}
+  .store-dist{font-size:13px;color:var(--sub);white-space:nowrap}
+  .manual-btn{margin:16px;min-height:48px;border:2px dashed #9FB3DB;border-radius:12px;color:var(--blue);font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center;background:none;cursor:pointer}
+
+  /* 選產品 */
+  .chip-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+  .chip{flex:none;min-height:34px;border-radius:999px;padding:0 12px;font-size:13px;background:#fff;border:1px solid var(--card-line);color:var(--ink);cursor:pointer;white-space:nowrap}
+  .chip.danger{border:1px solid var(--red-border);background:var(--red-bg);color:var(--red);font-weight:700}
+  .tabs{display:flex;gap:2px;overflow-x:auto;margin:0 -16px;padding:0 10px}
+  .tab{flex:none;min-height:42px;padding:0 10px;border:none;background:transparent;font-size:14px;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+  .tab.on{color:var(--blue);font-weight:700;border-bottom:3px solid var(--blue)}
+  .product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+  .product-card{position:relative;min-height:118px;border-radius:12px;padding:10px 8px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:#fff;border:2px solid #fff;cursor:pointer}
+  .product-card.on{background:var(--blue-bg);border-color:var(--blue)}
+  .product-card .thumb{width:44px;height:44px;border-radius:8px;background:var(--chip-bg)}
+  .product-card .pname{font-size:14px;font-weight:700;line-height:1.3}
+  .product-card .pmeta{font-size:11px;color:var(--sub)}
+  .check-badge{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:999px;background:var(--blue);display:flex;align-items:center;justify-content:center}
+  footer.bar{background:#fff;border-top:1px solid var(--line);padding:12px 16px calc(14px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center}
+  .primary-btn{flex:none;min-height:50px;padding:0 22px;background:var(--blue);color:#fff;border-radius:14px;font-size:16px;font-weight:700;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .primary-btn[disabled]{opacity:.5;cursor:default}
+
+  /* 編輯報價 */
+  main.body{flex:1;padding:16px;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
+  .panel{background:#fff;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+  .row-between{display:flex;justify-content:space-between;align-items:center}
+  .store-title{font-size:20px;font-weight:700}
+  .item-card{background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px}
+  .item-card.changed{box-shadow:inset 0 0 0 2px var(--red-border)}
+  .item-top{display:flex;gap:12px;align-items:center}
+  .item-top .thumb{width:52px;height:52px;border-radius:10px;background:var(--chip-bg);flex:none}
+  .item-top .info{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+  .item-top .iname{font-size:16px;font-weight:700}
+  .item-top .imeta{font-size:12px;color:var(--sub)}
+  .remove-btn{width:44px;height:44px;border:none;background:none;color:var(--faint);cursor:pointer}
+  .field-row{display:flex;gap:10px}
+  .field{flex:1;display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--sub)}
+  .field input{height:44px;border:1px solid var(--card-line);border-radius:10px;padding:0 12px;font-size:18px;font-weight:700;color:var(--ink);width:100%}
+  .field input.price-changed{border:2px solid var(--red)}
+  .field input.gift{color:var(--red)}
+  .gift-presets{display:flex;gap:6px;flex-wrap:wrap}
+  .gift-chip{border:1px solid var(--card-line);background:#fff;border-radius:8px;min-height:32px;padding:0 10px;font-size:12px;cursor:pointer}
+  .gift-chip.on{border:2px solid var(--red);background:var(--red-bg);color:var(--red);font-weight:700}
+  .calc-row{display:grid;grid-template-columns:repeat(3,1fr);background:var(--panel-bg);border-radius:10px;padding:10px 12px;gap:4px}
+  .calc-col{display:flex;flex-direction:column}
+  .calc-col .lbl{font-size:11px;color:var(--sub)}
+  .calc-col .val{font-size:16px;font-weight:700}
+  .calc-col .val.profit{font-weight:900;color:var(--green)}
+  .last-hint{font-size:12px;color:var(--sub)}
+  .add-product-btn{min-height:52px;border:2px dashed #9FB3DB;background:#fff;color:var(--blue);border-radius:14px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+  .contract-chip{border:1px solid var(--card-line);background:#fff;border-radius:8px;min-height:36px;padding:0 10px;font-size:13px;cursor:pointer}
+  .contract-chip.on{border:2px solid var(--blue);background:var(--blue-bg);color:var(--blue);font-weight:700}
+  textarea{border:1px solid var(--card-line);border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.5;color:var(--ink);background:#fff;width:100%;font-family:inherit;resize:vertical}
+  footer.edit-footer{position:sticky;bottom:0;margin-top:auto;background:#fff;border-top:1px solid var(--line);padding:12px 16px calc(14px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center}
+  .summary-col{display:flex;flex-direction:column;flex:1}
+  .summary-col .lbl{font-size:12px;color:var(--sub)}
+  .summary-col .val{font-size:18px;font-weight:900;color:var(--green)}
+  .wide-btn{flex:2}
+
+  /* 預覽 */
+  .preview-body{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+  .saved-banner{display:flex;align-items:center;gap:8px;background:var(--green-bg);color:var(--green);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:500}
+  .style-toggle{display:grid;grid-template-columns:repeat(2,1fr);background:#E3E7EF;border-radius:12px;padding:4px;gap:4px}
+  .style-toggle button{min-height:40px;border:none;border-radius:9px;background:transparent;color:var(--sub);font-size:15px;cursor:pointer}
+  .style-toggle button.on{background:#fff;color:var(--blue);font-weight:700;box-shadow:0 1px 3px rgba(20,35,70,.12)}
+  .canvas-wrap{flex:1;background:#fff;border-radius:14px;box-shadow:0 2px 10px rgba(20,35,70,.08);overflow:auto;display:flex;flex-direction:column;align-items:center;padding:8px;gap:12px}
+  .canvas-wrap canvas{width:100%;max-width:360px;border-radius:8px;display:block}
+  .hint-small{font-size:12px;color:var(--sub);text-align:center}
+  .share-btn{min-height:52px;background:var(--line-green);color:#fff;border:none;border-radius:14px;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;width:100%}
+  .secondary-row{display:flex;gap:10px}
+  .secondary-btn{flex:1;min-height:46px;background:#fff;color:var(--ink);border:1px solid var(--card-line);border-radius:12px;font-size:15px;cursor:pointer}
+
+  /* 紀錄 */
+  .history-row{background:#fff;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+  .history-top{display:flex;justify-content:space-between;align-items:center}
+  .history-no{font-weight:700}
+  .history-status{font-size:12px;padding:1px 8px;border-radius:999px}
+  .history-status.ok{color:var(--green);background:var(--green-bg)}
+  .history-status.revoked{color:var(--faint);background:#EEF1F6}
+  .revoke-btn{align-self:flex-end;font-size:12px;color:var(--red);background:none;border:none;cursor:pointer;padding:4px}
+  .empty-hint{color:var(--sub);font-size:14px;text-align:center;padding:40px 16px}
+</style>
+</head>
+<body>
+
+<div class="app-frame" id="app"></div>
+
+<script src="./access-key-client.js"></script>
+<script src="./mock-api.js"></script>
+<script src="./api.js"></script>
+<script>
+'use strict';
+
+/* ---------------- 全域狀態 ---------------- */
+const state = {
+  screen: 'store',          // store | product | edit | preview | history
+  stores: null,
+  products: null,
+  store: null,              // 選中的店家
+  storeFilter: '全部',
+  storeQuery: '',
+  productTab: '全部',
+  productQuery: '',
+  selectedIds: [],          // 選中的產品 id（有序）
+  items: {},                // productId -> { price, gift, note不含 }
+  contractPreset: null,
+  note: '',
+  lastQuote: null,          // 這家上次報價（若有）
+  savedQuote: null,         // { quoteNo, token }
+  imageStyle: 'card'        // card | table
+};
+
+const CONTRACT_PRESETS = [
+  { label: '5 萬・回饋 10%', amount: 5, pct: 10 },
+  { label: '10 萬・12%', amount: 10, pct: 12 },
+  { label: '20 萬・15%', amount: 20, pct: 15 },
+  { label: '30 萬・17%', amount: 30, pct: 17 }
+];
+const GIFT_PRESETS = ['無', '6+1', '10+1', '12+1', '24+2'];
+
+const el = document.getElementById('app');
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fmtMoney(n) { return Number(n).toLocaleString('zh-TW'); }
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/* ---------------- 搭贈 / 成本計算 ---------------- */
+function parseGift(giftText) {
+  const t = (giftText || '').trim();
+  const m = t.match(/^(\d+)\s*\+\s*(\d+)$/);
+  if (!m) return { buy: 1, free: 0 };
+  return { buy: Number(m[1]), free: Number(m[2]) };
+}
+// 實際成本＝進價×買量÷(買量＋贈量)；price 必須是「畫面上顯示、使用者可修改的那個進價」，不能是批發價或其他值。
+function actualCost(price, giftText) {
+  const { buy, free } = parseGift(giftText);
+  const cost = Math.round((price * buy) / (buy + free));
+  // 自我檢查：無搭贈時買量=1、贈量=0，實際成本必須等於進價，否則代表呼叫端傳錯了price
+  if (free === 0 && buy === 1 && cost !== price) {
+    console.error(`[自我檢查失敗] 無搭贈時實際成本應等於進價：price=${price}, cost=${cost}`);
+  }
+  return cost;
+}
+
+/* ---------------- 畫面切換 ---------------- */
+function goto(screen) {
+  state.screen = screen;
+  render();
+  window.scrollTo(0, 0);
+}
+
+/* ---------------- 初始載入 ---------------- */
+async function boot() {
+  const [products] = await Promise.all([QuoteAPI.getProducts()]);
+  state.products = products;
+  await loadStores();
+  render();
+}
+async function loadStores() {
+  const filter = state.storeFilter === '全部' ? undefined : state.storeFilter;
+  state.stores = await QuoteAPI.getStores({ q: state.storeQuery, filter });
+}
+
+/* ---------------- 選店家畫面 ---------------- */
+function renderStoreScreen() {
+  const s = state.stores || { today: [], nearby: [] };
+  const rowHtml = (store) => `
+    <button class="store-row" data-store="${escapeHtml(store.id)}">
+      <div style="flex:1;display:flex;flex-direction:column;gap:3px;min-width:0">
+        <div class="store-name-row">
+          <span class="store-name">${escapeHtml(store.name)}</span>
+          ${store.type === '正式客戶'
+            ? `<span class="tag official">正式客戶</span>`
+            : `<span class="tag dev">${escapeHtml(store.stage || '開發中')}</span>`}
+        </div>
+        <span class="store-sub">${escapeHtml(store.address)}${store.lastQuote ? `・上次報價 ${store.lastQuote.date}（${store.lastQuote.count} 項）` : ''}${store.customerId ? `・${store.customerId}` : ''}</span>
+      </div>
+      <span class="store-dist">${store.distance} km</span>
+    </button>`;
+
+  return `
+    <div class="screen active" id="screen-store">
+      <header class="bar">
+        <button class="text-btn" data-action="cancel-to-start">取消</button>
+        <h1>選擇報價店家</h1>
+        <span style="width:44px"></span>
+      </header>
+      <div style="background:#fff;padding:10px 16px 12px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)">
+        <label class="search-box">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5A6478" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+          <input id="store-search" placeholder="店名、地址、負責人、電話" value="${escapeHtml(state.storeQuery)}">
+        </label>
+        <div class="segmented" role="group" aria-label="店家類型">
+          <button class="${state.storeFilter === '全部' ? 'on' : ''}" data-filter="全部">全部</button>
+          <button class="${state.storeFilter === '開發中' ? 'on' : ''}" data-filter="開發中">開發中</button>
+          <button class="${state.storeFilter === '正式客戶' ? 'on' : ''}" data-filter="正式客戶">正式客戶</button>
+        </div>
+      </div>
+      <div style="flex:1;overflow-y:auto">
+        ${s.today.length ? `<h2 class="section-title">今天要去（今日清單）</h2><div class="store-list">${s.today.map(rowHtml).join('')}</div>` : ''}
+        <h2 class="section-title">附近（依距離）</h2>
+        <div class="store-list">${s.nearby.map(rowHtml).join('') || '<div class="empty-hint">沒有符合的店家</div>'}</div>
+        <button class="manual-btn" data-action="manual-store">找不到？手動輸入店名</button>
+      </div>
+    </div>`;
+}
+
+/* ---------------- 選產品畫面 ---------------- */
+function renderProductScreen() {
+  const all = state.products || [];
+  const tabNames = ['全部', ...Array.from(new Set(all.map((p) => p.category)))];
+  const tab = state.productTab;
+  const q = state.productQuery.trim();
+  let list = q
+    ? all.filter((p) => p.name.includes(q) || (p.category || '').includes(q))
+    : (tab === '全部' ? all : all.filter((p) => p.category === tab));
+
+  const lastIds = state.lastQuote ? state.lastQuote.items.map((i) => i.productId) : [];
+
+  const cardHtml = (p) => {
+    const on = state.selectedIds.includes(p.id);
+    const priceLabel = p.suggestedPrice == null ? '—' : fmtMoney(p.suggestedPrice);
+    return `
+      <button class="product-card ${on ? 'on' : ''}" data-product="${escapeHtml(p.id)}" aria-pressed="${on}">
+        ${on ? `<span class="check-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span>` : ''}
+        <span class="thumb"></span>
+        <span class="pname">${escapeHtml(p.name)}</span>
+        <span class="pmeta">${escapeHtml(p.displaySpec)}・售 ${priceLabel}</span>
+      </button>`;
+  };
+
+  const selectedNames = state.selectedIds.length
+    ? state.selectedIds.map((id) => all.find((p) => p.id === id)?.name).filter(Boolean).join('、')
+    : '尚未選擇';
+
+  return `
+    <div class="screen active" id="screen-product">
+      <header class="bar">
+        <button class="text-btn" data-action="back-to-edit">取消</button>
+        <h1>加入產品</h1>
+        <span style="width:32px"></span>
+      </header>
+      <div style="background:#fff;padding:10px 16px 0;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)">
+        <div style="display:flex;gap:8px">
+          <label class="search-box" style="flex:1">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#5A6478" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="product-search" placeholder="品名或成分，例：葉黃素" value="${escapeHtml(state.productQuery)}" style="font-size:15px">
+          </label>
+          <button class="icon-btn" style="width:44px;height:44px;border-radius:12px;background:var(--blue-bg);color:var(--blue)" data-action="scan-fake" aria-label="掃條碼">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 8v8M11 8v8M14 8v8M17 8v8"/></svg>
+          </button>
+        </div>
+        <div class="chip-row">
+          <button class="chip danger" data-action="select-all">全部選取</button>
+          <button class="chip" data-action="select-last" ${lastIds.length ? '' : 'disabled'}>上次報這家 ${lastIds.length || ''}</button>
+          <button class="chip" data-action="select-clear">全部清除</button>
+        </div>
+        <div class="tabs" role="tablist">
+          ${tabNames.map((n) => `<button class="tab ${tab === n ? 'on' : ''}" data-tab="${escapeHtml(n)}" role="tab" aria-selected="${tab === n}">${escapeHtml(n)}</button>`).join('')}
+        </div>
+      </div>
+      <div style="flex:1;overflow-y:auto">
+        <div class="product-grid">${list.map(cardHtml).join('') || '<div class="empty-hint">沒有符合的產品</div>'}</div>
+      </div>
+      <footer class="bar">
+        <div style="display:flex;flex-direction:column;flex:1;min-width:0">
+          <span style="font-size:12px;color:var(--sub)">已選</span>
+          <span style="font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${escapeHtml(selectedNames)}</span>
+        </div>
+        <button class="primary-btn" data-action="confirm-products">加入 ${state.selectedIds.length} 項</button>
+      </footer>
+    </div>`;
+}
+
+/* ---------------- 編輯報價畫面 ---------------- */
+function itemDefault(product) {
+  const prev = state.lastQuote && state.lastQuote.items.find((i) => i.productId === product.id);
+  return { price: product.wholesalePrice || 0, gift: '' , _prevHint: prev };
+}
+function ensureItems() {
+  state.selectedIds.forEach((id) => {
+    if (!state.items[id]) {
+      const product = state.products.find((p) => p.id === id);
+      state.items[id] = itemDefault(product);
+    }
+  });
+  Object.keys(state.items).forEach((id) => {
+    if (!state.selectedIds.includes(id)) delete state.items[id];
+  });
+}
+
+function renderEditScreen() {
+  ensureItems();
+  const store = state.store;
+  const items = state.selectedIds.map((id) => {
+    const product = state.products.find((p) => p.id === id);
+    const it = state.items[id];
+    return { product, it };
+  });
+
+  let totalProfit = 0;
+  let totalSuggested = 0;
+
+  const itemHtml = ({ product, it }) => {
+    const wholesale = product.wholesalePrice || 0;
+    const suggested = product.suggestedPrice || 0;
+    const displayPrice = Number(it.price) || wholesale; // 成本一定要用畫面上這個可編輯的進價算，不能用原始批發價
+    const changed = displayPrice !== wholesale;
+    const cost = actualCost(displayPrice, it.gift);
+    const profit = suggested - cost;
+    totalProfit += profit;
+    totalSuggested += suggested;
+    const giftOn = (g) => (g === '無' ? it.gift === '' : it.gift === g);
+    const prevHint = it._prevHint;
+    return `
+      <article class="item-card ${changed ? 'changed' : ''}" data-item="${escapeHtml(product.id)}">
+        <div class="item-top">
+          <span class="thumb"></span>
+          <div class="info">
+            <span class="iname">${escapeHtml(product.name)}</span>
+            <span class="imeta">${escapeHtml(product.category)}・${escapeHtml(product.displaySpec)}・批發價 ${product.wholesalePrice == null ? '—' : fmtMoney(product.wholesalePrice)}</span>
+          </div>
+          <button class="remove-btn" data-action="remove-item" data-item="${escapeHtml(product.id)}" aria-label="移除${escapeHtml(product.name)}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div class="field-row">
+          <label class="field">進價 ${changed ? `<span style="color:var(--red);font-weight:700">已改價（批發 ${fmtMoney(wholesale)}）</span>` : ''}
+            <input class="${changed ? 'price-changed' : ''}" data-field="price" data-item="${escapeHtml(product.id)}" inputmode="numeric" value="${escapeHtml(it.price)}">
+          </label>
+          <label class="field">搭贈
+            <input class="gift" data-field="gift" data-item="${escapeHtml(product.id)}" placeholder="無" value="${escapeHtml(it.gift)}">
+          </label>
+        </div>
+        <div class="gift-presets">
+          ${GIFT_PRESETS.map((g) => `<button class="gift-chip ${giftOn(g) ? 'on' : ''}" data-action="gift-preset" data-item="${escapeHtml(product.id)}" data-gift="${g === '無' ? '' : g}">${g}</button>`).join('')}
+        </div>
+        <div class="calc-row">
+          <div class="calc-col"><span class="lbl">實際成本</span><span class="val">${fmtMoney(cost)}</span></div>
+          <div class="calc-col"><span class="lbl">建議售價</span><span class="val">${product.suggestedPrice == null ? '—' : fmtMoney(product.suggestedPrice)}</span></div>
+          <div class="calc-col"><span class="lbl">每盒毛利</span><span class="val profit">${fmtMoney(profit)}</span></div>
+        </div>
+        ${prevHint ? `<span class="last-hint">上次報給這家：${fmtMoney(prevHint.price)}・${prevHint.gift ? prevHint.gift : '無搭贈'}（${state.lastQuote.date}）</span>` : ''}
+      </article>`;
+  };
+
+  const itemsHtml = items.map(itemHtml).join('');
+  const avgMargin = totalSuggested ? Math.round((totalProfit / totalSuggested) * 100) : 0;
+
+  return `
+    <div class="screen active" id="screen-edit">
+      <header class="bar">
+        <button class="icon-btn" data-action="back-to-store" aria-label="返回">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <h1>新增報價</h1>
+        <button class="text-btn" data-action="goto-history">紀錄</button>
+      </header>
+      <main class="body">
+        <section class="panel">
+          <div class="row-between">
+            <span style="font-size:13px;color:var(--sub);font-weight:500">報價對象</span>
+            <button class="link-btn" style="background:none;border:none;cursor:pointer;min-height:44px" data-action="change-store">更換</button>
+          </div>
+          <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap">
+            <span class="store-title">${escapeHtml(store.name)}</span>
+            ${store.type === '正式客戶'
+              ? `<span class="tag official">正式客戶</span>`
+              : `<span class="tag dev">開發中・${escapeHtml(store.stage || '')}</span>`}
+          </div>
+          <span class="store-sub">${escapeHtml(store.address)}</span>
+        </section>
+
+        <div class="row-between">
+          <h2 style="margin:0;font-size:16px;font-weight:700">報價品項 ${items.length}</h2>
+          <span style="font-size:12px;color:var(--sub)">預設帶批發價，可直接改</span>
+        </div>
+
+        ${itemsHtml}
+
+        <button class="add-product-btn" data-action="goto-product">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          加入產品（搜尋／分類／掃條碼）
+        </button>
+
+        <section class="panel">
+          <span style="font-size:13px;color:var(--sub);font-weight:500">合約方案（點一下加進備註）</span>
+          <div class="chip-row" style="flex-wrap:wrap">
+            ${CONTRACT_PRESETS.map((c) => `<button class="contract-chip ${state.contractPreset === c.label ? 'on' : ''}" data-action="contract-preset" data-label="${escapeHtml(c.label)}" data-amount="${c.amount}" data-pct="${c.pct}">${escapeHtml(c.label)}</button>`).join('')}
+          </div>
+          <label style="display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--sub);font-weight:500">整張備註（會印在圖上）
+            <textarea id="note" rows="3">${escapeHtml(state.note)}</textarea>
+          </label>
+        </section>
+      </main>
+      <footer class="edit-footer">
+        <div class="summary-col">
+          <span class="lbl">${items.length} 項・平均毛利率</span>
+          <span class="val">${avgMargin}%</span>
+        </div>
+        <button class="primary-btn wide-btn" data-action="submit-quote" ${items.length ? '' : 'disabled'}>產生報價圖</button>
+      </footer>
+    </div>`;
+}
+
+/* ---------------- 預覽與分享畫面 ---------------- */
+function renderPreviewScreen() {
+  const saved = state.savedQuote;
+  return `
+    <div class="screen active" id="screen-preview">
+      <header class="bar">
+        <button class="icon-btn" data-action="back-to-edit-from-preview" aria-label="回去修改">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <h1>預覽報價圖</h1>
+        <span style="width:44px"></span>
+      </header>
+      <div class="preview-body">
+        ${saved ? `<div class="saved-banner">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+          已存入報價紀錄・單號 ${escapeHtml(saved.quoteNo)}
+        </div>` : ''}
+        <div class="style-toggle" role="group" aria-label="報價圖樣式">
+          <button class="${state.imageStyle === 'card' ? 'on' : ''}" data-style="card">目錄卡片版</button>
+          <button class="${state.imageStyle === 'table' ? 'on' : ''}" data-style="table">表格版</button>
+        </div>
+        <div class="canvas-wrap" id="canvas-wrap"></div>
+        <span class="hint-small">實際圖片為 1080 寬長圖，在 LINE 點開可放大；超過 8 項會自動分成多張</span>
+      </div>
+      <footer class="bar" style="flex-direction:column;gap:10px">
+        <button class="share-btn" data-action="share">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg>
+          分享到 LINE（圖片＋報價連結）
+        </button>
+        <div class="secondary-row">
+          <button class="secondary-btn" data-action="save-images">存到相簿</button>
+          <button class="secondary-btn" data-action="back-to-store-from-preview">回去修改</button>
+        </div>
+      </footer>
+    </div>`;
+}
+
+/* ---------------- 紀錄畫面 ---------------- */
+async function renderHistoryScreen() {
+  const list = await QuoteAPI.getHistory(state.store ? state.store.id : null);
+  const rowHtml = (r) => `
+    <div class="history-row">
+      <div class="history-top">
+        <span class="history-no">${escapeHtml(r.quoteNo)}</span>
+        <span class="history-status ${r.status === '有效' ? 'ok' : 'revoked'}">${escapeHtml(r.status)}</span>
+      </div>
+      <span class="store-sub">${escapeHtml(r.storeName || (state.store ? state.store.name : ''))}・${r.items.length} 項・${new Date(r.createdAt).toLocaleString('zh-TW')}</span>
+      ${r.status === '有效' ? `<button class="revoke-btn" data-action="revoke" data-no="${escapeHtml(r.quoteNo)}">撤回</button>` : ''}
+    </div>`;
+  const html = `
+    <div class="screen active" id="screen-history">
+      <header class="bar">
+        <button class="icon-btn" data-action="back-to-edit" aria-label="返回">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+        </button>
+        <h1>報價紀錄</h1>
+        <span style="width:44px"></span>
+      </header>
+      <div style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px">
+        ${list.length ? list.map(rowHtml).join('') : '<div class="empty-hint">還沒有報價紀錄<br>（先完成一次報價試試）</div>'}
+      </div>
+    </div>`;
+  el.querySelector('#screen-history')?.remove();
+  const wrap = document.createElement('div');
+  wrap.innerHTML = html;
+  el.appendChild(wrap.firstElementChild);
+}
+
+/* ---------------- 主渲染 ---------------- */
+function render() {
+  if (!state.products) {
+    el.innerHTML = '<div style="padding:40px;text-align:center;color:#5A6478">載入中…</div>';
+    return;
+  }
+  let html = '';
+  if (state.screen === 'store') html = renderStoreScreen();
+  else if (state.screen === 'product') html = renderProductScreen();
+  else if (state.screen === 'edit') html = renderEditScreen();
+  else if (state.screen === 'preview') html = renderPreviewScreen();
+  el.innerHTML = html;
+  bindEvents();
+  if (state.screen === 'history') renderHistoryScreen();
+  if (state.screen === 'preview') drawPreview();
+}
+
+/* ---------------- 事件綁定 ---------------- */
+function bindEvents() {
+  el.querySelectorAll('[data-store]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-store');
+      const all = [...(state.stores.today || []), ...(state.stores.nearby || [])];
+      state.store = all.find((s) => s.id === id);
+      state.lastQuote = await QuoteAPI.getLastQuote(id);
+      if (state.lastQuote && !state.selectedIds.length) {
+        state.selectedIds = state.lastQuote.items.map((i) => i.productId);
+        state.items = {};
+        state.lastQuote.items.forEach((i) => {
+          state.items[i.productId] = { price: i.price, gift: i.gift, _prevHint: i };
+        });
+      }
+      goto('edit');
+    });
+  });
+  el.querySelector('[data-action="manual-store"]')?.addEventListener('click', () => {
+    const name = prompt('請輸入店名（手動輸入，無店代號）');
+    if (!name) return;
+    state.store = { id: 'MANUAL' + Date.now(), name, type: '開發中', stage: '手動輸入', address: '（手動輸入，無地址）' };
+    goto('edit');
+  });
+  el.querySelector('#store-search')?.addEventListener('input', async (e) => {
+    state.storeQuery = e.target.value;
+    await loadStores();
+    render();
+  });
+  el.querySelectorAll('[data-filter]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.storeFilter = btn.getAttribute('data-filter');
+      await loadStores();
+      render();
+    });
+  });
+
+  // 選產品
+  el.querySelectorAll('[data-product]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-product');
+      if (state.selectedIds.includes(id)) state.selectedIds = state.selectedIds.filter((x) => x !== id);
+      else state.selectedIds = state.selectedIds.concat(id);
+      render();
+    });
+  });
+  el.querySelectorAll('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => { state.productTab = btn.getAttribute('data-tab'); state.productQuery = ''; render(); });
+  });
+  el.querySelector('#product-search')?.addEventListener('input', (e) => { state.productQuery = e.target.value; render(); });
+  el.querySelector('[data-action="select-all"]')?.addEventListener('click', () => { state.selectedIds = state.products.map((p) => p.id); render(); });
+  el.querySelector('[data-action="select-last"]')?.addEventListener('click', () => {
+    if (state.lastQuote) state.selectedIds = state.lastQuote.items.map((i) => i.productId);
+    render();
+  });
+  el.querySelector('[data-action="select-clear"]')?.addEventListener('click', () => { state.selectedIds = []; render(); });
+  el.querySelector('[data-action="scan-fake"]')?.addEventListener('click', () => alert('假資料環境：掃條碼功能待接真實裝置相機 API。'));
+  el.querySelector('[data-action="confirm-products"]')?.addEventListener('click', () => goto('edit'));
+  el.querySelector('[data-action="back-to-edit"]')?.addEventListener('click', () => goto(state.store ? 'edit' : 'store'));
+  el.querySelector('[data-action="cancel-to-start"]')?.addEventListener('click', () => goto('store'));
+
+  // 編輯報價
+  el.querySelector('[data-action="back-to-store"]')?.addEventListener('click', () => goto('store'));
+  el.querySelector('[data-action="change-store"]')?.addEventListener('click', () => goto('store'));
+  el.querySelector('[data-action="goto-product"]')?.addEventListener('click', () => goto('product'));
+  el.querySelector('[data-action="goto-history"]')?.addEventListener('click', () => goto('history'));
+  el.querySelectorAll('[data-action="remove-item"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-item');
+      state.selectedIds = state.selectedIds.filter((x) => x !== id);
+      render();
+    });
+  });
+  el.querySelectorAll('input[data-field]').forEach((input) => {
+    input.addEventListener('input', () => {
+      const id = input.getAttribute('data-item');
+      const field = input.getAttribute('data-field');
+      state.items[id][field] = input.value;
+      render();
+      const again = el.querySelector(`input[data-item="${id}"][data-field="${field}"]`);
+      if (again) { again.focus(); again.setSelectionRange(again.value.length, again.value.length); }
+    });
+  });
+  el.querySelectorAll('[data-action="gift-preset"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-item');
+      state.items[id].gift = btn.getAttribute('data-gift');
+      render();
+    });
+  });
+  el.querySelectorAll('[data-action="contract-preset"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const label = btn.getAttribute('data-label');
+      const amount = btn.getAttribute('data-amount');
+      const pct = btn.getAttribute('data-pct');
+      state.contractPreset = state.contractPreset === label ? null : label;
+      const line = `簽約方案：合約金額 ${amount} 萬，期末依累積進貨回饋 ${pct}%`;
+      const lines = state.note.split('\n').filter((l) => !l.startsWith('簽約方案：'));
+      if (state.contractPreset) lines.unshift(line);
+      state.note = lines.join('\n');
+      render();
+    });
+  });
+  el.querySelector('#note')?.addEventListener('input', (e) => { state.note = e.target.value; });
+  el.querySelector('[data-action="submit-quote"]')?.addEventListener('click', submitQuote);
+
+  // 預覽
+  el.querySelector('[data-action="back-to-edit-from-preview"]')?.addEventListener('click', () => goto('edit'));
+  el.querySelector('[data-action="back-to-store-from-preview"]')?.addEventListener('click', () => goto('edit'));
+  el.querySelectorAll('[data-style]').forEach((btn) => {
+    btn.addEventListener('click', () => { state.imageStyle = btn.getAttribute('data-style'); render(); });
+  });
+  el.querySelector('[data-action="share"]')?.addEventListener('click', shareQuote);
+  el.querySelector('[data-action="save-images"]')?.addEventListener('click', saveImages);
+
+  // 紀錄
+  el.querySelector('[data-action="back-to-edit"]')?.addEventListener('click', () => goto('edit'));
+}
+
+async function submitQuote() {
+  const items = state.selectedIds.map((id) => {
+    const product = state.products.find((p) => p.id === id);
+    const it = state.items[id];
+    return { productId: id, name: product.name, price: Number(it.price) || 0, gift: it.gift || '' };
+  });
+  const payload = {
+    storeId: state.store.id,
+    storeName: state.store.name,
+    customerId: state.store.customerId,
+    note: state.note,
+    items
+  };
+  const res = await QuoteAPI.submitQuote(payload);
+  state.savedQuote = res;
+  goto('preview');
+}
+
+/* ---------------- 報價圖（canvas） ---------------- */
+function currentItems() {
+  return state.selectedIds.map((id) => {
+    const product = state.products.find((p) => p.id === id);
+    const it = state.items[id];
+    const wholesale = product.wholesalePrice || 0;
+    const suggested = product.suggestedPrice || 0;
+    const gift = it.gift || '';
+    const price = Number(it.price) || wholesale; // 跟編輯畫面同一個數字：用畫面上的進價，不是批發價
+    const cost = actualCost(price, gift);
+    const profit = suggested - cost;
+    return { product, price, gift, cost, profit };
+  });
+}
+
+// 報價圖要用的「產地」「特色標籤」在 _index.json 裡沒有，要另外抓每個產品的完整 JSON（有快取，不重複抓）
+async function attachProductDetail(items) {
+  return Promise.all(items.map(async (row) => {
+    let detail = null;
+    try { detail = await QuoteAPI.getProductDetail(row.product.id); } catch (e) { /* 單一產品缺資料時忽略，圖片照樣畫，只是少產地/標籤 */ }
+    return { ...row, origin: (detail && detail.產地) || '', tags: (detail && detail.特色標籤) || [] };
+  }));
+}
+
+function chunk(arr, size) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
+function drawWatermark(ctx, w, h, storeName) {
+  const text = `僅供 ${storeName} 參考 ${todayStr()}`;
+  ctx.save();
+  ctx.font = '900 21px "Noto Sans TC", sans-serif';
+  ctx.fillStyle = 'rgba(30,79,184,0.06)';
+  ctx.textBaseline = 'middle';
+  const stepY = 150;
+  for (let y = 90; y < h; y += stepY) {
+    ctx.save();
+    ctx.translate((y / stepY) % 2 === 0 ? -30 : 15, y);
+    ctx.rotate(-20 * Math.PI / 180);
+    ctx.fillText(`${text}　${text}　${text}`, 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawHeader(ctx, w, quoteNo) {
+  ctx.fillStyle = '#1E4FB8';
+  ctx.fillRect(0, 0, w, 110);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = '900 32px "Noto Sans TC", sans-serif';
+  ctx.fillText('穎昱生技', 56, 52);
+  ctx.font = '400 14px "Noto Sans TC", sans-serif';
+  ctx.globalAlpha = 0.9;
+  ctx.fillText('YINGYU BIOTECH　甲子堅守・信任安心', 56, 78);
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'right';
+  ctx.font = '900 26px "Noto Sans TC", sans-serif';
+  ctx.fillText('報價單', w - 56, 48);
+  ctx.font = '400 16px "Noto Sans TC", sans-serif';
+  ctx.fillText(`單號 ${quoteNo}`, w - 56, 76);
+  ctx.textAlign = 'left';
+}
+
+function drawStoreBar(ctx, w, y, storeName) {
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillRect(0, y, w, 74);
+  ctx.strokeStyle = '#F2B5BF';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, y + 74); ctx.lineTo(w, y + 74); ctx.stroke();
+  ctx.fillStyle = '#1B2333';
+  ctx.font = '900 30px "Noto Sans TC", sans-serif';
+  ctx.fillText(`${storeName}　敬啟`, 56, y + 48);
+  return y + 74;
+}
+
+const FOOTER_H = 150;
+
+function drawFooter(ctx, w, y) {
+  ctx.fillStyle = '#F3F5F9';
+  ctx.fillRect(0, y, w, FOOTER_H);
+  ctx.fillStyle = '#1B2333';
+  ctx.font = '700 20px "Noto Sans TC", sans-serif';
+  ctx.fillText('訂購專線 (02)2695-7403', 56, y + 48);
+  ctx.fillText('傳真號碼 (02)2695-7726', 56, y + 80);
+  ctx.fillText('行動電話 0908-299-001', 56, y + 112);
+  const qrSize = 108;
+  const qrX = w - 56 - qrSize;
+  const qrY = y + (FOOTER_H - qrSize) / 2;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = '#D5DCE8';
+  ctx.lineWidth = 2;
+  roundRect(ctx, qrX, qrY, qrSize, qrSize, 10);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#5A6478';
+  ctx.font = '400 15px "Noto Sans TC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('LINE QR', qrX + qrSize / 2, qrY + qrSize / 2 + 5);
+  ctx.textAlign = 'left';
+}
+
+function drawNote(ctx, w, y, note) {
+  if (!note) return y;
+  const lines = note.split('\n').filter(Boolean);
+  const boxH = 24 + lines.length * 24 + 16;
+  ctx.fillStyle = '#FFF6E6';
+  roundRect(ctx, 40, y, w - 80, boxH, 10);
+  ctx.fill();
+  ctx.fillStyle = '#9A4A00';
+  ctx.font = '700 16px "Noto Sans TC", sans-serif';
+  ctx.fillText('備註', 56, y + 24);
+  ctx.fillStyle = '#1B2333';
+  ctx.font = '400 15px "Noto Sans TC", sans-serif';
+  lines.forEach((line, i) => ctx.fillText(line, 56, y + 48 + i * 24));
+  return y + boxH + 16;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  // r 若超過寬/高的一半，arcTo 會畫出跑出整張圖外的雜線（曾經發生過：產地標籤用 999 當「全圓角」結果整張圖多了藍色弧線）
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function renderTableCanvas(items, storeName, quoteNo, note) {
+  const W = 1080;
+  const rowH = 110;
+  const headerH = 110 + 74 + 70;
+  const footH = note ? 120 : 20;
+  const H = headerH + items.length * rowH + footH + FOOTER_H;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+  drawHeader(ctx, W, quoteNo);
+  let y = drawStoreBar(ctx, W, 110, storeName);
+  y += 20;
+  ctx.fillStyle = '#EAF0FC';
+  roundRect(ctx, 36, y, W - 72, 46, 8); ctx.fill();
+  ctx.fillStyle = '#1E4FB8'; ctx.font = '700 16px "Noto Sans TC", sans-serif';
+  ctx.fillText('品名／規格', 56, y + 30);
+  ctx.textAlign = 'right';
+  ctx.fillText('進價', W - 420, y + 30);
+  ctx.fillText('搭贈', W - 300, y + 30);
+  ctx.fillText('實際成本', W - 180, y + 30);
+  ctx.fillText('每盒毛利', W - 56, y + 30);
+  ctx.textAlign = 'left';
+  y += 46;
+  items.forEach((row, i) => {
+    ctx.fillStyle = i % 2 === 0 ? '#FFFFFF' : '#F7F9FC';
+    ctx.fillRect(36, y, W - 72, rowH);
+    ctx.fillStyle = '#1B2333';
+    ctx.font = '700 22px "Noto Sans TC", sans-serif';
+    ctx.fillText(shortProductName(row.product), 56, y + 44);
+    ctx.font = '400 15px "Noto Sans TC", sans-serif';
+    ctx.fillStyle = '#5A6478';
+    ctx.fillText(`${row.product.category}・${row.product.displaySpec}`, 56, y + 70);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#1B2333'; ctx.font = '700 24px "Noto Sans TC", sans-serif';
+    ctx.fillText(String(fmtMoney(row.price)), W - 420, y + 56);
+    ctx.font = '900 20px "Noto Sans TC", sans-serif'; ctx.fillStyle = row.gift ? '#C2253D' : '#8A93A6';
+    ctx.fillText(row.gift || '—', W - 300, y + 56);
+    ctx.fillStyle = '#1B2333'; ctx.font = '400 22px "Noto Sans TC", sans-serif';
+    ctx.fillText(String(fmtMoney(row.cost)), W - 180, y + 56);
+    ctx.fillStyle = '#11763D'; ctx.font = '900 24px "Noto Sans TC", sans-serif';
+    ctx.fillText(String(fmtMoney(row.profit)), W - 56, y + 56);
+    ctx.textAlign = 'left';
+    y += rowH;
+  });
+  y += 10;
+  y = drawNote(ctx, W, y, note);
+  drawFooter(ctx, W, H - FOOTER_H);
+  drawWatermark(ctx, W, H, storeName);
+  return canvas;
+}
+
+const ORIGIN_COUNTRIES = ['台灣', '臺灣', '美國', '日本', '荷蘭', '西班牙', '德國', '法國', '義大利', '加拿大', '澳洲', '紐西蘭', '韓國', '中國', '瑞士', '挪威', '丹麥', '英國'];
+
+// 「產地」欄常常是「美國進口（製造商：萬寧生物科技）」這種格式，報價圖只要國名，不要括號裡的公司名
+function originCountry(origin) {
+  if (!origin) return '';
+  const head = origin.split(/[（(]/)[0].trim();
+  const hit = ORIGIN_COUNTRIES.find((c) => head.startsWith(c));
+  if (hit) return hit;
+  return head.replace(/進口$/, '').trim();
+}
+
+// 品名用「資料夾名稱去掉分類前綴、再去掉括號內容」：例如「葉黃素-新葉黃素第二代膠囊(易晶明)」→「新葉黃素第二代膠囊」
+function shortProductName(product) {
+  const id = product.id || '';
+  const prefix = (product.category || '') + '-';
+  const rest = id.startsWith(prefix) ? id.slice(prefix.length) : id.replace(/^[^-]*-/, '');
+  const cleaned = rest.replace(/[（(][^）)]*[）)]/g, '').trim();
+  return cleaned || product.name || id;
+}
+
+function truncateTag(text, max) {
+  return text.length > max ? text.slice(0, max) + '…' : text;
+}
+
+// 特色標籤最多顯示 3 個，每個最多 12 字
+function pickTags(tags) {
+  return (tags || []).slice(0, 3).map((t) => truncateTag(t, 12));
+}
+
+// 品名太長就縮字級，縮到最小字級還是太長就換成兩行；回傳固定用這個結果去量高度和畫圖，確保一致
+function fitTitle(ctx, text, maxWidth) {
+  const sizes = [30, 26, 23, 20];
+  for (const size of sizes) {
+    ctx.font = `900 ${size}px "Noto Sans TC", sans-serif`;
+    if (ctx.measureText(text).width <= maxWidth) return { size, lines: [text] };
+  }
+  const size = sizes[sizes.length - 1];
+  ctx.font = `900 ${size}px "Noto Sans TC", sans-serif`;
+  let line1 = '';
+  for (let i = 1; i <= text.length; i++) {
+    const test = text.slice(0, i);
+    if (ctx.measureText(test).width > maxWidth && line1) break;
+    line1 = test;
+  }
+  const line2 = text.slice(line1.length);
+  return { size, lines: line2 ? [line1, line2] : [line1] };
+}
+
+// 把特色標籤排成虛線框 chip，自動換行；回傳每行的 chip 清單（含寬度），畫跟量都用這個，確保高度估得準
+function wrapChips(ctx, chips, maxWidth, font) {
+  if (!chips || !chips.length) return [];
+  ctx.font = font;
+  const padX = 14, gap = 8;
+  const lines = [];
+  let line = [];
+  let lineWidth = 0;
+  chips.forEach((text) => {
+    const w = ctx.measureText(text).width + padX * 2;
+    const next = line.length ? lineWidth + gap + w : w;
+    if (next > maxWidth && line.length) {
+      lines.push(line);
+      line = [{ text, w }];
+      lineWidth = w;
+    } else {
+      line.push({ text, w });
+      lineWidth = next;
+    }
+  });
+  if (line.length) lines.push(line);
+  return lines;
+}
+
+function drawChipLines(ctx, lines, x, y, font) {
+  const lineH = 34, gap = 8, padX = 14;
+  ctx.font = font;
+  ctx.textBaseline = 'middle';
+  lines.forEach((line, li) => {
+    let cx = x;
+    const cy = y + li * (lineH + gap) + lineH / 2;
+    line.forEach((chip) => {
+      ctx.strokeStyle = '#8A93A6';
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 2;
+      roundRect(ctx, cx, cy - lineH / 2, chip.w, lineH, 8);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = '#1B2333';
+      ctx.fillText(chip.text, cx + padX, cy);
+      cx += chip.w + gap;
+    });
+  });
+  ctx.textBaseline = 'alphabetic';
+  return lines.length ? lines.length * lineH + (lines.length - 1) * gap : 0;
+}
+
+// 量一張卡片要多高：圖片區＋產地標籤＋特色標籤會換幾行、品名縮字級或換行都算進去，才能「卡片高度依內容調整，不留空白」
+function measureCard(ctx, row, cardW) {
+  const padX = 24, padTop = 22;
+  const imageSize = 130;
+  const infoGap = 18;
+  const infoX = padX + imageSize + infoGap;
+  const infoW = cardW - infoX - padX;
+  const tagFont = '400 19px "Noto Sans TC", sans-serif';
+  const tags = pickTags(row.tags);
+  const tagLines = wrapChips(ctx, tags, infoW, tagFont);
+  const nameLineH = 34;
+  const tagsBlockH = tagLines.length ? 12 + tagLines.length * 34 + (tagLines.length - 1) * 8 : 0;
+  const infoH = nameLineH + tagsBlockH;
+  const middleH = Math.max(imageSize, infoH);
+
+  // 產地標籤先量好寬度，品名的可用寬度要扣掉它，兩者才不會疊在一起
+  const displayName = shortProductName(row.product);
+  const originLabel = originCountry(row.origin);
+  let originW = 0;
+  if (originLabel) {
+    ctx.font = '700 17px "Noto Sans TC", sans-serif';
+    originW = ctx.measureText(originLabel).width + 24;
+  }
+  const titleMaxWidth = cardW - padX * 2 - (originLabel ? originW + 12 : 0);
+  const title = fitTitle(ctx, displayName, titleMaxWidth);
+  const titleLineH = Math.round(title.size * 1.25);
+  const headerRowH = Math.max(32, title.lines.length * titleLineH + (title.lines.length - 1) * 4);
+
+  const priceBoxH = 94;
+  const footLineH = 24;
+  const gap = 14;
+  const height = padTop + headerRowH + gap + middleH + gap + priceBoxH + gap + footLineH + 18;
+  return { height, tagLines, tagFont, imageSize, infoX, infoW, padX, padTop, headerRowH, middleH, priceBoxH, footLineH, gap, displayName, originLabel, originW, title, titleLineH };
+}
+
+function drawCard(ctx, row, x, y, cardW, layout) {
+  const { height } = layout;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.strokeStyle = '#F2B5BF'; ctx.lineWidth = 3;
+  roundRect(ctx, x, y, cardW, height, 16);
+  ctx.fill(); ctx.stroke();
+
+  // 標頭：品名（太長會縮字級或換兩行）+ 產地標籤（放右側，彼此量好寬度不會疊到）
+  let cy = y + layout.padTop;
+  ctx.fillStyle = '#1B2333';
+  ctx.font = `900 ${layout.title.size}px "Noto Sans TC", sans-serif`;
+  layout.title.lines.forEach((line, i) => {
+    ctx.fillText(line, x + layout.padX, cy + layout.titleLineH * i + layout.titleLineH * 0.72);
+  });
+  if (layout.originLabel) {
+    const isJapan = layout.originLabel === '日本';
+    const color = isJapan ? '#C2253D' : '#1E4FB8';
+    ctx.font = '700 17px "Noto Sans TC", sans-serif';
+    const bx = x + cardW - layout.padX - layout.originW;
+    ctx.strokeStyle = color; ctx.lineWidth = 2;
+    roundRect(ctx, bx, cy, layout.originW, 32, 16); ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(layout.originLabel, bx + 12, cy + 16);
+    ctx.textBaseline = 'alphabetic';
+  }
+  cy += layout.headerRowH + layout.gap;
+
+  // 中段：產品圖佔位（灰色方塊）＋ 規格細字／特色標籤
+  const imgY = cy + (layout.middleH - layout.imageSize) / 2;
+  ctx.fillStyle = '#EEF2F8';
+  roundRect(ctx, x + layout.padX, imgY, layout.imageSize, layout.imageSize, 12);
+  ctx.fill();
+  ctx.fillStyle = '#8A93A6'; ctx.font = '400 15px "Noto Sans TC", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('產品圖', x + layout.padX + layout.imageSize / 2, imgY + layout.imageSize / 2 + 5);
+  ctx.textAlign = 'left';
+
+  ctx.fillStyle = '#5A6478'; ctx.font = '400 20px "Noto Sans TC", sans-serif';
+  ctx.fillText(row.product.displaySpec, x + layout.infoX, cy + 24);
+  if (layout.tagLines.length) {
+    drawChipLines(ctx, layout.tagLines, x + layout.infoX, cy + 42, layout.tagFont);
+  }
+  cy += layout.middleH + layout.gap;
+
+  // 價格區：進價／搭贈／每盒毛利
+  ctx.fillStyle = '#FFF8D6';
+  roundRect(ctx, x + 16, cy, cardW - 32, layout.priceBoxH, 10); ctx.fill();
+  const col1 = x + 30, col2 = x + cardW * 0.42, col3 = x + cardW * 0.68;
+  ctx.fillStyle = '#5A6478'; ctx.font = '400 15px "Noto Sans TC", sans-serif';
+  ctx.fillText('進價', col1, cy + 26);
+  ctx.fillText('搭贈', col2, cy + 26);
+  ctx.fillText('每盒毛利', col3, cy + 26);
+  ctx.fillStyle = '#C2253D'; ctx.font = '900 34px "Noto Sans TC", sans-serif';
+  ctx.fillText(String(fmtMoney(row.price)), col1, cy + 66);
+  if (row.gift) {
+    ctx.fillStyle = '#C2253D';
+    ctx.font = '900 22px "Noto Sans TC", sans-serif';
+    const chipW = ctx.measureText(row.gift).width + 24;
+    roundRect(ctx, col2 - 4, cy + 36, chipW, 36, 8); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(row.gift, col2 + 8, cy + 61);
+  } else {
+    ctx.fillStyle = '#8A93A6'; ctx.font = '400 20px "Noto Sans TC", sans-serif';
+    ctx.fillText('—', col2, cy + 62);
+  }
+  ctx.fillStyle = '#11763D'; ctx.font = '900 28px "Noto Sans TC", sans-serif';
+  ctx.fillText(String(fmtMoney(row.profit)), col3, cy + 66);
+  cy += layout.priceBoxH + layout.gap;
+
+  ctx.fillStyle = '#5A6478'; ctx.font = '400 15px "Noto Sans TC", sans-serif';
+  const suggestedLabel = row.product.suggestedPrice == null ? '—' : fmtMoney(row.product.suggestedPrice);
+  ctx.fillText(`建議售價 ${suggestedLabel}・搭贈後實際成本 ${fmtMoney(row.cost)}`, x + layout.padX, cy + 16);
+}
+
+function renderCardCanvas(items, storeName, quoteNo, note) {
+  const W = 1080;
+  const cols = 2;
+  const gapX = 24, gapY = 24;
+  const cardW = (W - 80 - gapX) / 2;
+  const headerH = 110 + 74 + 28;
+
+  // 先用一個量測用 canvas 把每張卡要多高算出來（量測不需要先知道最終畫布高）
+  const measureCtx = document.createElement('canvas').getContext('2d');
+  const layouts = items.map((row) => measureCard(measureCtx, row, cardW));
+  const rows = Math.ceil(items.length / cols);
+  let gridH = 0;
+  const rowHeights = [];
+  for (let r = 0; r < rows; r++) {
+    const a = layouts[r * cols];
+    const b = layouts[r * cols + 1];
+    const h = Math.max(a ? a.height : 0, b ? b.height : 0);
+    rowHeights.push(h);
+    gridH += h + (r < rows - 1 ? gapY : 0);
+  }
+
+  const footH = note ? 140 : 20;
+  const H = headerH + gridH + footH + FOOTER_H + 20;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#F3F5F9'; ctx.fillRect(0, 0, W, H);
+  drawHeader(ctx, W, quoteNo);
+  let y = drawStoreBar(ctx, W, 110, storeName);
+  y += 28;
+
+  items.forEach((row, i) => {
+    const col = i % cols;
+    const r = Math.floor(i / cols);
+    const x = 40 + col * (cardW + gapX);
+    let cy = y;
+    for (let k = 0; k < r; k++) cy += rowHeights[k] + gapY;
+    drawCard(ctx, row, x, cy, cardW, layouts[i]);
+  });
+
+  y = y + gridH + 20;
+  y = drawNote(ctx, W, y, note);
+  drawFooter(ctx, W, H - FOOTER_H);
+  drawWatermark(ctx, W, H, storeName);
+  return canvas;
+}
+
+let lastCanvases = [];
+let previewToken = 0;
+
+async function drawPreview() {
+  const wrap = document.getElementById('canvas-wrap');
+  if (!wrap) return;
+  const token = ++previewToken;
+  wrap.innerHTML = '<div class="hint-small">報價圖產生中…</div>';
+  const storeName = state.store.name;
+  const quoteNo = state.savedQuote ? state.savedQuote.quoteNo : '預覽中';
+  const note = state.note;
+  let items;
+  try {
+    items = await attachProductDetail(currentItems());
+  } catch (e) {
+    items = currentItems().map((row) => ({ ...row, origin: '', tags: [] }));
+  }
+  if (token !== previewToken) return; // 畫面已經切走或切換樣式，放棄這次結果
+
+  const useTable = state.imageStyle === 'table' || items.length > 8;
+  const pageSize = useTable ? 6 : 8;
+  const pages = chunk(items, pageSize);
+  lastCanvases = pages.map((pageItems) =>
+    useTable ? renderTableCanvas(pageItems, storeName, quoteNo, note) : renderCardCanvas(pageItems, storeName, quoteNo, note)
+  );
+  if (token !== previewToken) return;
+  wrap.innerHTML = '';
+  lastCanvases.forEach((c, i) => {
+    const label = document.createElement('div');
+    label.className = 'hint-small';
+    label.textContent = pages.length > 1 ? `第 ${i + 1} / ${pages.length} 張` : '';
+    if (pages.length > 1) wrap.appendChild(label);
+    wrap.appendChild(c);
+  });
+}
+
+function canvasToBlob(canvas) {
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+}
+
+async function shareQuote() {
+  const token = state.savedQuote ? state.savedQuote.token : 'preview';
+  const url = `${location.origin}${location.pathname.replace(/index\.html$/, '')}#/q/${token}`;
+  const text = `穎昱生技報價單－${state.store.name}`;
+  try {
+    const blobs = await Promise.all(lastCanvases.map(canvasToBlob));
+    const files = blobs.map((b, i) => new File([b], `報價圖_${i + 1}.png`, { type: 'image/png' }));
+    if (navigator.canShare && navigator.canShare({ files })) {
+      await navigator.share({ files, url, text });
+      return;
+    }
+    if (navigator.share) {
+      await navigator.share({ url, text });
+      return;
+    }
+    throw new Error('no-share');
+  } catch (err) {
+    await copyToClipboard(url);
+    alert(`此瀏覽器不支援直接分享，已複製報價連結：\n${url}\n請改用「存到相簿」存圖後手動傳 LINE。`);
+  }
+}
+
+async function saveImages() {
+  for (let i = 0; i < lastCanvases.length; i++) {
+    const blob = await canvasToBlob(lastCanvases[i]);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `報價圖_${state.store.name}_${i + 1}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+}
+
+async function copyToClipboard(text) {
+  try { await navigator.clipboard.writeText(text); } catch (e) { /* 忽略，部分瀏覽器需使用者互動中才能寫入 */ }
+}
+
+/* ---------------- 紀錄：撤回 ---------------- */
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-action="revoke"]');
+  if (!btn) return;
+  const no = btn.getAttribute('data-no');
+  if (!confirm(`撤回報價單 ${no}？`)) return;
+  await QuoteAPI.revokeQuote(no);
+  renderHistoryScreen();
+});
+
+boot();
+</script>
+</body>
+</html>
