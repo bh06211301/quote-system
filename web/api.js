@@ -1,15 +1,18 @@
-// api.js — 接真實 Worker API（取代 mock-api.js 的角色，對話C，2026-12-12）
+// api.js — 接真實 Worker API（取代 mock-api.js 的角色，對話C，2026-12-12；2026-12-13 依實測結果修正）
 // ?mock=1 時維持原本行為，整個轉呼叫 window.MockAPI（本機假資料／_index.json）。
-// 不是 mock 時，呼叫 Worker（still-meadow-0efd），介面對照 quote-system/TASKS-batch3.md
-// 「介面約定」那張表的中文欄名，在這裡轉成 index.html 原本就在用的英文 key（跟 mock-api.js
-// 回傳的形狀一致），index.html 不用改資料處理邏輯，只要把 `MockAPI.` 換成 `QuoteAPI.` 呼叫。
+// 不是 mock 時，呼叫 Worker（still-meadow-0efd）。
 //
-// 已知落差（真實模式目前做不到的部分，等 A（Worker/GAS）那邊補或使用者決定，不是這邊的 bug）：
-// 1. 報價圖「特色標籤」：TASKS-batch3.md 的 `/api/quote/products` 只回「產地」，沒有「特色標籤」
-//    （特色標籤只在 `/api/q/:token`——那是 B 的公開報價頁端點，不是這支手機工具在打的）。真實模式
-//    下 getProductDetail() 只能給「產地」，特色標籤一律回空陣列，報價圖上就不會印特色標籤 chip。
-// 2. 「紀錄」畫面：SPEC 只定義了 `/api/quote/by-store?store=`（依單一店家查），沒有「全部報價」
-//    端點。真實模式下「紀錄」只顯示呼叫時傳入那個店代號的報價；沒有店代號就回空清單。
+// 2026-12-13 實測後修正的 3 個跟 TASKS-batch3.md「介面約定」表不一致的地方（對照 A 的
+// worker.js 實際程式碼修正，不是猜的）：
+// 1. 所有查詢端點實際回傳都包一層 `{ ok:true, <key>: ... }`，不是表裡寫的裸陣列/物件——
+//    products 包在 `.products`、stores 包在 `.stores`、last 包在 `.last`、by-store 包在 `.quotes`。
+// 2. 店家「類型」實際值是 `"開發中"`／`"正式"`，不是表裡的 `"正式客戶"`；這裡轉成 index.html
+//    原本在用的 UI 值 `"正式客戶"`，呼叫端不用改。
+// 3. `/api/quote/products` 其實有回「特色標籤」（比介面約定表寫的還多），直接用，不用像原本
+//    計畫的那樣退化成空陣列。
+// 日期欄位是 Google Sheets gviz 格式的字串（例：`Date(2026,11,13,0,32,51)`），這裡統一轉成
+// 一般 Date 物件再轉回 index.html 原本預期的格式（ISO 給 `new Date()` 解析用的欄位、
+// `YYYY/MM/DD` 給純文字顯示用的欄位）。
 //
 // 金鑰：由同資料夾 access-key-client.js 處理（照 pharmacy-smart-board/access-key-client.js
 // 同一套做法，patch 過的 window.fetch 打到已知 Worker 網域時會自動帶 X-Access-Key），這裡
@@ -45,10 +48,31 @@
     return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2);
   }
 
+  // Google Sheets gviz 格式的日期字串長這樣："Date(2026,11,13,0,32,51)"（月份 0-indexed，跟 JS
+  // Date 建構子一致）。一般 ISO 字串、null 都原樣交給 new Date() 處理。
+  function parseApiDate(v) {
+    if (!v) return null;
+    if (typeof v === 'string') {
+      const m = v.match(/^Date\((\d+),(\d+),(\d+)(?:,(\d+),(\d+),(\d+))?\)$/);
+      if (m) return new Date(Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4] || 0), Number(m[5] || 0), Number(m[6] || 0));
+    }
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? null : d;
+  }
+  function toIsoOrNull(v) {
+    const d = parseApiDate(v);
+    return d ? d.toISOString() : null;
+  }
+  function toSlashOrNull(v) {
+    const d = parseApiDate(v);
+    if (!d) return null;
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+  }
+
   const RealAPI = {
-    // GET /api/quote/products -> [{產品ID,檔名,品名,顯示規格,產地,批發單價,建議售價,產品圖片,分類}]
+    // GET /api/quote/products -> { ok, products:[{產品ID,檔名,品名,顯示規格,產地,批發單價,建議售價,產品圖片,分類,特色標籤}] }
     getProducts() {
-      return callApi('/api/quote/products').then((list) => (list || []).map((p) => ({
+      return callApi('/api/quote/products').then((res) => (res.products || []).map((p) => ({
         id: p.檔名 ? p.檔名.replace(/\.json$/i, '') : p.產品ID,
         fileName: p.檔名,
         productId: p.產品ID, // 送 POST /api/quote 要用這個 Ref id，不是檔名
@@ -58,39 +82,44 @@
         suggestedPrice: p.建議售價,
         wholesalePrice: p.批發單價,
         image: p.產品圖片 || '',
-        origin: p.產地 || ''
+        origin: p.產地 || '',
+        tags: p.特色標籤 || []
       })));
     },
 
-    // 真實模式沒有單獨的產品詳細端點（見檔頭「已知落差 1」），用 getProducts() 已經有的「產地」
-    // 包成跟 mock-api.js 一樣的形狀給 attachProductDetail() 用；特色標籤固定回空陣列。
+    // 真實模式沒有單獨的產品詳細端點，用 getProducts() 已經有的「產地」「特色標籤」包成跟
+    // mock-api.js 一樣的形狀給 attachProductDetail() 用。
     getProductDetail(idOrFileName) {
       return this.getProducts().then((list) => {
         const match = list.find((p) => p.id === idOrFileName || p.fileName === idOrFileName || p.productId === idOrFileName);
-        return { 產地: match ? match.origin : '', 特色標籤: [] };
+        return { 產地: match ? match.origin : '', 特色標籤: match ? match.tags : [] };
       });
     },
 
-    // GET /api/quote/stores?q=&lat=&lng= -> [{店代號,店名,類型,階段,地址,距離km,今日清單,上次報價日}]
-    // filter（全部／開發中／正式客戶）SPEC 沒有定義伺服器端參數，一律前端自己篩。
+    // GET /api/quote/stores?q=&lat=&lng= -> { ok, stores:[{店代號,店名,類型:"開發中"|"正式",階段,地址,距離km,今日清單,上次報價日}] }
+    // filter（全部／開發中／正式客戶）SPEC 沒有定義伺服器端參數，一律前端自己篩；「正式客戶」是
+    // index.html 用的 UI 值，API 實際回的是「正式」，這裡做轉換。
     getStores({ q, filter, lat, lng } = {}) {
       const qs = new URLSearchParams();
       if (q) qs.set('q', q);
       if (lat != null) qs.set('lat', lat);
       if (lng != null) qs.set('lng', lng);
       const suffix = qs.toString() ? `?${qs}` : '';
-      return callApi(`/api/quote/stores${suffix}`).then((list) => {
-        let rows = (list || []).map((s) => ({
-          id: s.店代號,
-          name: s.店名,
-          type: s.類型,
-          stage: s.階段,
-          address: s.地址,
-          distance: s.距離km,
-          today: !!s.今日清單,
-          lastQuote: s.上次報價日 ? { date: s.上次報價日, count: null } : null,
-          customerId: s.類型 === '正式客戶' ? s.店代號 : undefined
-        }));
+      return callApi(`/api/quote/stores${suffix}`).then((res) => {
+        let rows = (res.stores || []).map((s) => {
+          const isOfficial = s.類型 === '正式';
+          return {
+            id: s.店代號,
+            name: s.店名,
+            type: isOfficial ? '正式客戶' : '開發中',
+            stage: s.階段,
+            address: s.地址,
+            distance: s.距離km,
+            today: !!s.今日清單,
+            lastQuote: s.上次報價日 ? { date: toSlashOrNull(s.上次報價日), count: null } : null,
+            customerId: isOfficial ? s.店代號 : undefined
+          };
+        });
         if (filter) rows = rows.filter((s) => s.type === filter);
         const today = rows.filter((s) => s.today);
         const nearby = rows.filter((s) => !s.today).sort((a, b) => (a.distance || 0) - (b.distance || 0));
@@ -98,14 +127,15 @@
       });
     },
 
-    // GET /api/quote/last?store= -> {報價單號,日期,品項:[{產品ID,報價單價,搭贈}]} | null
+    // GET /api/quote/last?store= -> { ok, last: {報價單號,日期,品項:[{產品ID,報價單價,搭贈}]} | null }
     getLastQuote(storeId) {
       if (!storeId) return Promise.resolve(null);
-      return callApi(`/api/quote/last?store=${encodeURIComponent(storeId)}`).then((r) => {
+      return callApi(`/api/quote/last?store=${encodeURIComponent(storeId)}`).then((res) => {
+        const r = res.last;
         if (!r) return null;
         return {
           quoteNo: r.報價單號,
-          date: r.日期,
+          date: toSlashOrNull(r.日期),
           items: (r.品項 || []).map((i) => ({ productId: i.產品ID, price: i.報價單價, gift: i.搭贈 || '' }))
         };
       });
@@ -138,13 +168,14 @@
       }).then((r) => ({ ok: !!(r && r.updated) }));
     },
 
-    // 非 SPEC 端點（「紀錄」畫面用）：真實模式只能依店家查，見檔頭「已知落差 2」。
-    // storeId 不給就回空陣列，不會打一支「查全部」不存在的端點。
+    // 非 SPEC 端點（「紀錄」畫面用）：真實模式只能依店家查（SPEC 只定義 by-store，沒有「全部
+    // 報價」端點），storeId 不給就回空陣列，不會打一支「查全部」不存在的端點。
+    // -> { ok, quotes:[{報價單號,日期,品項數,狀態,token,url,開啟次數,最後開啟,異常提醒}] }
     getHistory(storeId) {
       if (!storeId) return Promise.resolve([]);
-      return callApi(`/api/quote/by-store?store=${encodeURIComponent(storeId)}`).then((list) => (list || []).map((r) => ({
+      return callApi(`/api/quote/by-store?store=${encodeURIComponent(storeId)}`).then((res) => (res.quotes || []).map((r) => ({
         quoteNo: r.報價單號,
-        createdAt: r.日期,
+        createdAt: toIsoOrNull(r.日期) || new Date().toISOString(),
         status: r.狀態,
         items: new Array(r.品項數 || 0), // 紀錄畫面只用 items.length，by-store 沒有逐項明細
         openCount: r.開啟次數,
