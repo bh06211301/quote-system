@@ -18,6 +18,11 @@
 //    同理，報價項目裡的 `產品圖片`（worker.js 回的是相對路徑 `/product-photo/xxx.jpg`，
 //    要接在 Worker origin 後面，不是頁面自己的 origin）也要用同一個 base 組成絕對網址，
 //    見 QuoteAPI.resolveUrl()。
+// 3. 用 __TEST__ 測試報價實測發現：`日期` 欄位實際是 Google Sheets gviz 格式字串
+//    （例：`Date(2026,11,13,1,0,2)`，月份 0-indexed），不是 SPEC 寫的 `YYYY/MM/DD`。
+//    原本直接把 quote.日期 塞進浮水印文字，會整串原始字串印出來（「僅供 XX 參考
+//    Date(2026,11,13,1,0,2)」）。跟 web/api.js 的 parseApiDate() 用同一招，在
+//    getQuote() 回傳前就轉成 `YYYY/MM/DD`，頁面不用改。
 
 (function () {
   'use strict';
@@ -37,6 +42,18 @@
 
   function notFound() {
     return Object.assign(new Error('404'), { status: 404 });
+  }
+
+  // Google Sheets gviz 日期字串："Date(2026,11,13,1,0,2)"（月份 0-indexed，跟 JS Date
+  // 建構子一致）-> "2026/12/13"。不是這個格式（例：mock 資料已經是 YYYY/MM/DD）就原樣回傳。
+  function formatApiDate(v) {
+    if (!v) return v;
+    const m = String(v).match(/^Date\((\d+),(\d+),(\d+)/);
+    if (!m) return v;
+    const d = new Date(Number(m[1]), Number(m[2]), Number(m[3]));
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}/${mm}/${dd}`;
   }
 
   // 搭贈字串「10+1」-> {買量:10,贈量:1}；空白／其他 -> {買量:1,贈量:0}（無搭贈）
@@ -139,7 +156,10 @@
     resolveUrl,
     getQuote(token) {
       if (isMock) return mockGetQuote();
-      return realFetch('/api/q/' + encodeURIComponent(token));
+      return realFetch('/api/q/' + encodeURIComponent(token)).then((q) => {
+        q.日期 = formatApiDate(q.日期);
+        return q;
+      });
     },
     getProduct(token, fileNameOrId) {
       if (isMock) return mockGetProduct(fileNameOrId.replace(/\.json$/i, ''));
