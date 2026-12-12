@@ -1,5 +1,4 @@
 // shared/api.js — q.html／p.html 共用資料存取
-// 真實串接：把 API_BASE 換成 Worker 網址（例如 https://still-meadow-0efd.xxx.workers.dev）。
 // 對照 TASKS-batch3.md「介面約定」：
 //   GET /api/q/:token               -> QuoteAPI.getQuote(token)
 //   GET /api/q/:token/product/:檔名  -> QuoteAPI.getProduct(token, fileName)
@@ -7,8 +6,18 @@
 //
 // ?mock=1 時改讀本機 ../data/products/ 真實產品 JSON 拼出一組假報價，
 // 方便在對話 A（Worker／gas-backend）完成前先做畫面（CLAUDE.md 分批3 對話B 第2點）。
-
-const API_BASE = ''; // 空字串＝相對路徑占位，之後貼 Worker 網址
+//
+// 2026-12-13 對照 pharmacy-smart-board/worker.js 的 handleQuotePublic() 修正兩點：
+// 1. 這兩個端點的實際回應是「原本約定的物件 + 多一個 ok:true 的同層欄位」（例如
+//    `{ ok:true, 店名, 報價單號, 日期, 整張備註, 品項 }`），不是像 /api/quote/products 等
+//    端點那樣把資料包進另一層 key（如 `.products`）。所以不用解一層巢狀，data.店名／
+//    data.品項 這樣直接讀就對了，原本的讀法沒有錯；錯的是下面第 2 點。
+// 2. 原本 API_BASE 留空字串＝用相對路徑 fetch `/api/q/...`，但 q.html／p.html 實際跑在
+//    GitHub Pages（跟 Worker 不同網域），相對路徑會打到 GitHub Pages 自己身上而不是
+//    Worker，一定要打 Worker 的完整網址。改成跟 web/api.js 一樣的 workerBase() 判斷法。
+//    同理，報價項目裡的 `產品圖片`（worker.js 回的是相對路徑 `/product-photo/xxx.jpg`，
+//    要接在 Worker origin 後面，不是頁面自己的 origin）也要用同一個 base 組成絕對網址，
+//    見 QuoteAPI.resolveUrl()。
 
 (function () {
   'use strict';
@@ -17,6 +26,14 @@ const API_BASE = ''; // 空字串＝相對路徑占位，之後貼 Worker 網址
   const isMock = qs.get('mock') === '1';
 
   const PRODUCT_DETAIL_DIR = '../data/products/';
+
+  function workerBase() {
+    try {
+      if (window.SR_WORKER_URL) return window.SR_WORKER_URL;
+      if (['localhost', '127.0.0.1', ''].includes(location.hostname)) return 'http://127.0.0.1:8787';
+    } catch (e) { /* 取不到 location 就用預設值 */ }
+    return 'https://still-meadow-0efd.bh06211301.workers.dev';
+  }
 
   function notFound() {
     return Object.assign(new Error('404'), { status: 404 });
@@ -102,16 +119,24 @@ const API_BASE = ''; // 空字串＝相對路徑占位，之後貼 Worker 網址
 
   // ---- 真實 API ----
   function realFetch(path) {
-    return fetch(API_BASE + path).then((r) => {
+    return fetch(workerBase() + path).then((r) => {
       if (r.status === 404) throw notFound();
       if (!r.ok) throw new Error('API 錯誤：HTTP ' + r.status);
       return r.json();
     });
   }
 
+  // 把 worker.js 回的相對路徑（例：`/product-photo/xxx.jpg`）接上 Worker origin；
+  // mock 模式或空值原樣回傳（mock 資料的「產品圖片」本來就是空字串）。
+  function resolveUrl(path) {
+    if (!path || isMock || /^https?:\/\//i.test(path)) return path;
+    return workerBase() + path;
+  }
+
   window.QuoteAPI = {
     isMock,
     calc,
+    resolveUrl,
     getQuote(token) {
       if (isMock) return mockGetQuote();
       return realFetch('/api/q/' + encodeURIComponent(token));

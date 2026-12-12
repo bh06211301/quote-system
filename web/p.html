@@ -132,7 +132,7 @@ function render(p) {
   contentEl.outerHTML = `
     <div id="content">
       <section class="hero-section">
-        <div class="product-photo">${p.產品圖片 ? `<img src="${escapeHtml(p.產品圖片)}" alt="">` : '產品照片'}</div>
+        <div class="product-photo">${p.產品圖片 ? `<img src="${escapeHtml(QuoteAPI.resolveUrl(p.產品圖片))}" alt="">` : '產品照片'}</div>
         <div class="quote-tags">
           ${p.產地 ? `<span class="badge-outline">${escapeHtml(p.產地.split('（')[0])}</span>` : ''}
           ${p.顯示規格 ? `<span class="badge-outline faint">${escapeHtml(p.顯示規格)}</span>` : ''}

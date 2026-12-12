@@ -79,7 +79,7 @@ function itemCardHtml(item, token) {
         ${origin ? `<span class="badge-outline">${escapeHtml(origin)}</span>` : ''}
       </div>
       <div class="item-media">
-        <div class="thumb">${item.產品圖片 ? `<img src="${escapeHtml(item.產品圖片)}" alt="">` : '產品圖'}</div>
+        <div class="thumb">${item.產品圖片 ? `<img src="${escapeHtml(QuoteAPI.resolveUrl(item.產品圖片))}" alt="">` : '產品圖'}</div>
         <div class="info">
           <span class="fullname">${escapeHtml(item.品名)}<span class="spec">　${escapeHtml(item.顯示規格 || '')}</span></span>
           <div class="feature-row">${tags}</div>
