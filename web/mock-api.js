@@ -35,16 +35,27 @@ const API_BASE = ''; // 空字串＝使用假資料／本地 JSON；之後填 Wo
     const res = await fetch(PRODUCTS_INDEX_URL);
     if (!res.ok) throw new Error(`讀取 ${PRODUCTS_INDEX_URL} 失敗（HTTP ${res.status}）`);
     const raw = await res.json();
-    productsCache = raw.map((p) => ({
-      id: p.檔名.replace(/\.json$/i, ''),
-      fileName: p.檔名,
-      name: p.產品名稱,
-      category: p.分類 || '其他',
-      spec: p.規格 || '', // 完整規格（目前畫面都改顯示 displaySpec，這個留著備用，不要拿來顯示）
-      displaySpec: p.顯示規格 || p.規格 || '', // 畫面上顯示規格的地方（報價圖、編輯畫面、選產品）一律用這個
-      suggestedPrice: p.建議售價,
-      wholesalePrice: estimateWholesale(p.建議售價)
-    }));
+    // id 不能直接用「檔名去副檔名」：_index.json 目前是任務1/2的一對一清單（一個基底產品一筆），
+    // 檔名本來就不重複，但真實 Worker 那邊同一個檔名可能對到多個規格（產品ID 不同，見 api.js
+    // 檔頭 2026-12-14 說明的富美樂 50/100 粒 bug）。這裡加一層計數器保底：萬一以後 _index.json
+    // 也改成多規格一筆（檔名重複），第二筆以後自動加 `__2`／`__3` 尾碼，id 永遠保證唯一，不會
+    // 重演同一個 bug。目前資料沒有重複檔名，所以行為跟原本一樣。
+    const seenBase_ = {};
+    productsCache = raw.map((p) => {
+      const base = p.檔名.replace(/\.json$/i, '');
+      seenBase_[base] = (seenBase_[base] || 0) + 1;
+      const id = seenBase_[base] > 1 ? `${base}__${seenBase_[base]}` : base;
+      return {
+        id,
+        fileName: p.檔名,
+        name: p.產品名稱,
+        category: p.分類 || '其他',
+        spec: p.規格 || '', // 完整規格（目前畫面都改顯示 displaySpec，這個留著備用，不要拿來顯示）
+        displaySpec: p.顯示規格 || p.規格 || '', // 畫面上顯示規格的地方（報價圖、編輯畫面、選產品）一律用這個
+        suggestedPrice: p.建議售價,
+        wholesalePrice: estimateWholesale(p.建議售價)
+      };
+    });
     return productsCache;
   }
 

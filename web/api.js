@@ -14,6 +14,14 @@
 // 一般 Date 物件再轉回 index.html 原本預期的格式（ISO 給 `new Date()` 解析用的欄位、
 // `YYYY/MM/DD` 給純文字顯示用的欄位）。
 //
+// 2026-12-14 修正「id 用檔名」的 bug（使用者回報：選富美樂 50 粒會把 100 粒一起選到）：
+// 一個「檔名」（JSON 檔，對應產品庫一個基底產品）在 AppSheet 產品清單裡可能對到多列「產品ID」
+// （同產品不同規格，例：富美樂 B 錠 50 粒＝6ES、100 粒＝6B，兩者檔名相同）。原本 `id` 用檔名去
+// 副檔名，等於拿一個「一個基底產品一筆」的 key 去當「一個規格一筆」的清單的選取/項目 key，同檔名
+// 的規格全部共用同一個 id，選其中一個等於選到全部——這才是真正的根因，不是單純「重複」而已。
+// 現在 `id` 一律用 `產品ID`（AppSheet 每一列的唯一值，一個規格一個），`fileName` 專門留給查
+// 「產品詳細資料／特色標籤」那組一對一的產品 JSON 用，兩者不再混用同一個欄位。
+//
 // 金鑰：由同資料夾 access-key-client.js 處理（照 pharmacy-smart-board/access-key-client.js
 // 同一套做法，patch 過的 window.fetch 打到已知 Worker 網域時會自動帶 X-Access-Key），這裡
 // 不用自己管理金鑰，直接用全域 fetch 即可。
@@ -71,11 +79,12 @@
 
   const RealAPI = {
     // GET /api/quote/products -> { ok, products:[{產品ID,檔名,品名,顯示規格,產地,批發單價,建議售價,產品圖片,分類,特色標籤}] }
+    // id 一律用「產品ID」（每個規格唯一），fileName 是基底產品的檔名（同產品多規格會重複，只拿
+    // 來查產品詳細資料／特色標籤，不當選取用的 key——見檔頭 2026-12-14 說明）。
     getProducts() {
       return callApi('/api/quote/products').then((res) => (res.products || []).map((p) => ({
-        id: p.檔名 ? p.檔名.replace(/\.json$/i, '') : p.產品ID,
-        fileName: p.檔名,
-        productId: p.產品ID, // 送 POST /api/quote 要用這個 Ref id，不是檔名
+        id: p.產品ID,
+        fileName: p.檔名 || '',
         name: p.品名,
         category: p.分類 || '其他',
         displaySpec: p.顯示規格 || '',
@@ -88,10 +97,10 @@
     },
 
     // 真實模式沒有單獨的產品詳細端點，用 getProducts() 已經有的「產地」「特色標籤」包成跟
-    // mock-api.js 一樣的形狀給 attachProductDetail() 用。
+    // mock-api.js 一樣的形狀給 attachProductDetail() 用。傳進來的是 product.id（產品ID）。
     getProductDetail(idOrFileName) {
       return this.getProducts().then((list) => {
-        const match = list.find((p) => p.id === idOrFileName || p.fileName === idOrFileName || p.productId === idOrFileName);
+        const match = list.find((p) => p.id === idOrFileName || p.fileName === idOrFileName);
         return { 產地: match ? match.origin : '', 特色標籤: match ? match.tags : [] };
       });
     },

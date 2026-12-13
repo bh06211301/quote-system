@@ -872,12 +872,15 @@ function originCountry(origin) {
 }
 
 // 品名用「資料夾名稱去掉分類前綴、再去掉括號內容」：例如「葉黃素-新葉黃素第二代膠囊(易晶明)」→「新葉黃素第二代膠囊」
+// 2026-12-14：改讀 product.fileName（檔名，同產品不同規格會重複，但本來就是設計來拿掉規格差異
+// 用的），不要再讀 product.id——id 現在是每個規格唯一的「產品ID」，不是檔名，拿來跑這個字串處理
+// 邏輯會整個對不起來。
 function shortProductName(product) {
-  const id = product.id || '';
+  const base = (product.fileName || product.id || '').replace(/\.json$/i, '');
   const prefix = (product.category || '') + '-';
-  const rest = id.startsWith(prefix) ? id.slice(prefix.length) : id.replace(/^[^-]*-/, '');
+  const rest = base.startsWith(prefix) ? base.slice(prefix.length) : base.replace(/^[^-]*-/, '');
   const cleaned = rest.replace(/[（(][^）)]*[）)]/g, '').trim();
-  return cleaned || product.name || id;
+  return cleaned || product.name || base;
 }
 
 function truncateTag(text, max) {
