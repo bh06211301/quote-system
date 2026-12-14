@@ -502,7 +502,7 @@ async function renderHistoryScreen() {
         <span class="history-status ${r.status === '有效' ? 'ok' : 'revoked'}">${escapeHtml(r.status)}</span>
       </div>
       <span class="store-sub">${escapeHtml(r.storeName || (state.store ? state.store.name : ''))}・${r.items.length} 項・${new Date(r.createdAt).toLocaleString('zh-TW')}</span>
-      ${r.status === '有效' ? `<button class="revoke-btn" data-action="revoke" data-no="${escapeHtml(r.quoteNo)}">撤回</button>` : ''}
+      ${r.status === '有效' ? `<button class="revoke-btn" data-action="revoke" data-no="${escapeHtml(r.quoteNo)}" data-token="${escapeHtml(r.token || '')}">撤回</button>` : ''}
     </div>`;
   const html = `
     <div class="screen active" id="screen-history">
@@ -1198,8 +1198,9 @@ document.addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-action="revoke"]');
   if (!btn) return;
   const no = btn.getAttribute('data-no');
+  const token = btn.getAttribute('data-token');
   if (!confirm(`撤回報價單 ${no}？`)) return;
-  await QuoteAPI.revokeQuote(no);
+  await QuoteAPI.revokeQuote(no, token);
   renderHistoryScreen();
 });
 

@@ -168,12 +168,16 @@
       }).then((r) => ({ quoteNo: r.報價單號, token: r.token, url: r.url }));
     },
 
-    // POST /api/quote/revoke {報價單號} -> {updated}
-    revokeQuote(quoteNo) {
+    // POST /api/quote/revoke {token} 或 {報價單號} -> {updated}
+    // 2026-12-14：Worker 現在優先吃 token（同一單號理論上只對應一張報價，但跟先前撞號事件一樣，
+    // 報價單號不保證在任何情況下都唯一；token 是建立時產生的隨機值，才是真正鎖定「這一張」報價
+    // 的 key）——有 token 一律用 token，只有舊資料真的沒有 token 時才退回用報價單號。
+    revokeQuote(quoteNo, token) {
+      const body = token ? { token } : { 報價單號: quoteNo };
       return callApi('/api/quote/revoke', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 報價單號: quoteNo })
+        body: JSON.stringify(body)
       }).then((r) => ({ ok: !!(r && r.updated) }));
     },
 
@@ -184,6 +188,7 @@
       if (!storeId) return Promise.resolve([]);
       return callApi(`/api/quote/by-store?store=${encodeURIComponent(storeId)}`).then((res) => (res.quotes || []).map((r) => ({
         quoteNo: r.報價單號,
+        token: r.token || '', // 撤回要用這個，不是報價單號（見 revokeQuote 註解）
         createdAt: toIsoOrNull(r.日期) || new Date().toISOString(),
         status: r.狀態,
         items: new Array(r.品項數 || 0), // 紀錄畫面只用 items.length，by-store 沒有逐項明細

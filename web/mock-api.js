@@ -160,9 +160,9 @@ const API_BASE = ''; // 空字串＝使用假資料／本地 JSON；之後填 Wo
       return delay({ quoteNo, token });
     },
 
-    // POST /api/quote/revoke
-    revokeQuote(quoteNo) {
-      const rec = QUOTE_HISTORY.find((r) => r.quoteNo === quoteNo);
+    // POST /api/quote/revoke（2026-12-14：跟 api.js 的 RealAPI 同一套呼叫方式，優先用 token）
+    revokeQuote(quoteNo, token) {
+      const rec = token ? QUOTE_HISTORY.find((r) => r.token === token) : QUOTE_HISTORY.find((r) => r.quoteNo === quoteNo);
       if (rec) rec.status = '已撤回';
       return delay({ ok: true });
     },
