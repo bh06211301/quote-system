@@ -237,7 +237,7 @@ function renderStoreScreen() {
       <header class="bar">
         <button class="text-btn" data-action="cancel-to-start">取消</button>
         <h1>選擇報價店家</h1>
-        <span style="width:44px"></span>
+        <button class="text-btn" data-action="reload-cache" title="重新載入產品與價格" aria-label="重新載入產品與價格" style="font-size:18px">⟳</button>
       </header>
       <div style="background:#fff;padding:10px 16px 12px;display:flex;flex-direction:column;gap:10px;border-bottom:1px solid var(--line)">
         <label class="search-box">
@@ -602,6 +602,21 @@ function bindEvents() {
   el.querySelector('[data-action="confirm-products"]')?.addEventListener('click', () => goto('edit'));
   el.querySelector('[data-action="back-to-edit"]')?.addEventListener('click', () => goto(state.store ? 'edit' : 'store'));
   el.querySelector('[data-action="cancel-to-start"]')?.addEventListener('click', () => goto('store'));
+  el.querySelector('[data-action="reload-cache"]')?.addEventListener('click', async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      await QuoteAPI.clearCache();
+      const [products] = await Promise.all([QuoteAPI.getProducts(), loadStores()]);
+      state.products = products;
+      render();
+      alert('已重新載入產品與價格。');
+    } catch (err) {
+      alert('重新載入失敗：' + (err && err.message || err));
+    } finally {
+      btn.disabled = false;
+    }
+  });
 
   // 編輯報價
   el.querySelector('[data-action="back-to-store"]')?.addEventListener('click', () => goto('store'));

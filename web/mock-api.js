@@ -170,6 +170,11 @@ const API_BASE = ''; // 空字串＝使用假資料／本地 JSON；之後填 Wo
     // 給「紀錄」畫面用（非 SPEC 端點，純前端方便）
     getHistory() {
       return delay(QUOTE_HISTORY.slice());
+    },
+
+    // 2026-12-14：mock 模式沒有真的快取可清，給「重新載入產品與價格」按鈕一個不會壞的對象。
+    clearCache() {
+      return delay({ ok: true });
     }
   };
 })();

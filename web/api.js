@@ -204,6 +204,13 @@
         lastOpened: r.最後開啟,
         alert: r.異常提醒
       })));
+    },
+
+    // POST /api/cache/clear：手機工具「重新載入產品與價格」按鈕用。只清 Worker 端的 KV 快取，
+    // 不碰任何資料列；清完呼叫端要自己重打 getProducts()/getStores() 才會拿到新資料，這支
+    // 本身不會自動重整畫面。
+    clearCache() {
+      return callApi('/api/cache/clear', { method: 'POST' });
     }
   };
 
