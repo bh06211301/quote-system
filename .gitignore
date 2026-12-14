@@ -13,5 +13,6 @@
 
 # 本機測試殘留
 /web/test-output/
+/node_modules/
 .DS_Store
 Thumbs.db

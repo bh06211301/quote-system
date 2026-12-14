@@ -184,8 +184,8 @@ function renderState(msg, sub) {
   contentEl.innerHTML = `<span class="msg">${escapeHtml(msg)}</span>${sub ? `<span class="sub">${escapeHtml(sub)}</span>` : ''}`;
 }
 
-// LINE 詢問連結：使用者尚未提供，先留變數
-const LINE_LINK_P = '';
+// LINE 詢問連結（使用者 2026-12-14 提供，跟 q.html 的 LINE_LINK 同一個帳號）
+const LINE_LINK_P = 'https://line.me/ti/p/PAdW83rWMy';
 
 if (!token || !productId) {
   renderState('缺少連結參數', '請確認連結是否完整（需包含 ?t= 與 ?id=）');
