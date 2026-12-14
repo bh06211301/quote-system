@@ -59,7 +59,8 @@
   .product-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
   .product-card{position:relative;min-height:118px;border-radius:12px;padding:10px 8px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;background:#fff;border:2px solid #fff;cursor:pointer}
   .product-card.on{background:var(--blue-bg);border-color:var(--blue)}
-  .product-card .thumb{width:44px;height:44px;border-radius:8px;background:var(--chip-bg)}
+  .product-card .thumb{width:44px;height:44px;border-radius:8px;background:var(--chip-bg);overflow:hidden}
+  .product-card .thumb img{width:100%;height:100%;object-fit:contain}
   .product-card .pname{font-size:14px;font-weight:700;line-height:1.3}
   .product-card .pmeta{font-size:11px;color:var(--sub)}
   .check-badge{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:999px;background:var(--blue);display:flex;align-items:center;justify-content:center}
@@ -75,7 +76,8 @@
   .item-card{background:#fff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px}
   .item-card.changed{box-shadow:inset 0 0 0 2px var(--red-border)}
   .item-top{display:flex;gap:12px;align-items:center}
-  .item-top .thumb{width:52px;height:52px;border-radius:10px;background:var(--chip-bg);flex:none}
+  .item-top .thumb{width:52px;height:52px;border-radius:10px;background:var(--chip-bg);flex:none;overflow:hidden}
+  .item-top .thumb img{width:100%;height:100%;object-fit:contain}
   .item-top .info{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
   .item-top .iname{font-size:16px;font-weight:700}
   .item-top .imeta{font-size:12px;color:var(--sub)}
@@ -275,7 +277,7 @@ function renderProductScreen() {
     return `
       <button class="product-card ${on ? 'on' : ''}" data-product="${escapeHtml(p.id)}" aria-pressed="${on}">
         ${on ? `<span class="check-badge"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span>` : ''}
-        <span class="thumb"></span>
+        <span class="thumb">${p.image ? `<img src="${escapeHtml(p.image)}" alt="" loading="lazy">` : ''}</span>
         <span class="pname">${escapeHtml(p.name)}</span>
         <span class="pmeta">${escapeHtml(p.displaySpec)}・售 ${priceLabel}</span>
       </button>`;
@@ -367,7 +369,7 @@ function renderEditScreen() {
     return `
       <article class="item-card ${changed ? 'changed' : ''}" data-item="${escapeHtml(product.id)}">
         <div class="item-top">
-          <span class="thumb"></span>
+          <span class="thumb">${product.image ? `<img src="${escapeHtml(product.image)}" alt="" loading="lazy">` : ''}</span>
           <div class="info">
             <span class="iname">${escapeHtml(product.name)}</span>
             <span class="imeta">${escapeHtml(product.category)}・${escapeHtml(product.displaySpec)}・批發價 ${product.wholesalePrice == null ? '—' : fmtMoney(product.wholesalePrice)}</span>

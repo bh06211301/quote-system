@@ -40,6 +40,14 @@
     return 'https://still-meadow-0efd.bh06211301.workers.dev';
   }
 
+  // 把 worker.js 回的相對路徑（例：`/product-photo/xxx.jpg`）接上 Worker origin；
+  // mock 模式或空值原樣回傳（mock 資料的「產品圖片」本來就是空字串）。跟 shared/api.js 的
+  // resolveUrl 是同一套邏輯（q.html/p.html 已經在用），這裡補給 index.html 用。
+  function resolveUrl(path) {
+    if (!path || isMock || /^https?:\/\//i.test(path)) return path;
+    return workerBase() + path;
+  }
+
   async function callApi(path, opts) {
     const res = await fetch(workerBase() + path, opts);
     if (!res.ok) {
@@ -90,7 +98,7 @@
         displaySpec: p.顯示規格 || '',
         suggestedPrice: p.建議售價,
         wholesalePrice: p.批發單價,
-        image: p.產品圖片 || '',
+        image: resolveUrl(p.產品圖片 || ''),
         origin: p.產地 || '',
         tags: p.特色標籤 || []
       })));
