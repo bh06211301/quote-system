@@ -756,8 +756,23 @@ function drawStoreBar(ctx, w, y, storeName) {
 }
 
 const FOOTER_H = 150;
+const LINE_QR_URL = './assets/line-qr.png';
+let lineQrImagePromise_ = null;
+// 業務 LINE QR（600x600），報價圖底部用；載入失敗（檔案搬走/網路問題）一律回傳 null，呼叫端
+// 退回原本的灰框佔位，不能讓圖片載入失敗拖累整張報價圖產生失敗。只載入一次，之後重複使用快取。
+function loadLineQrImage_() {
+  if (lineQrImagePromise_) return lineQrImagePromise_;
+  lineQrImagePromise_ = new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = LINE_QR_URL;
+  });
+  return lineQrImagePromise_;
+}
+loadLineQrImage_(); // 頁面一載入就先預抓，使用者到預覽畫面時多半已經載完，不用等
 
-function drawFooter(ctx, w, y) {
+function drawFooter(ctx, w, y, qrImage) {
   ctx.fillStyle = '#F3F5F9';
   ctx.fillRect(0, y, w, FOOTER_H);
   ctx.fillStyle = '#1B2333';
@@ -768,16 +783,28 @@ function drawFooter(ctx, w, y) {
   const qrSize = 108;
   const qrX = w - 56 - qrSize;
   const qrY = y + (FOOTER_H - qrSize) / 2;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.strokeStyle = '#D5DCE8';
-  ctx.lineWidth = 2;
-  roundRect(ctx, qrX, qrY, qrSize, qrSize, 10);
-  ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#5A6478';
-  ctx.font = '400 15px "Noto Sans TC", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('LINE QR', qrX + qrSize / 2, qrY + qrSize / 2 + 5);
-  ctx.textAlign = 'left';
+  if (qrImage) {
+    ctx.save();
+    roundRect(ctx, qrX, qrY, qrSize, qrSize, 10);
+    ctx.clip();
+    ctx.drawImage(qrImage, qrX, qrY, qrSize, qrSize);
+    ctx.restore();
+    ctx.strokeStyle = '#D5DCE8';
+    ctx.lineWidth = 2;
+    roundRect(ctx, qrX, qrY, qrSize, qrSize, 10);
+    ctx.stroke();
+  } else {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.strokeStyle = '#D5DCE8';
+    ctx.lineWidth = 2;
+    roundRect(ctx, qrX, qrY, qrSize, qrSize, 10);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#5A6478';
+    ctx.font = '400 15px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('LINE QR', qrX + qrSize / 2, qrY + qrSize / 2 + 5);
+    ctx.textAlign = 'left';
+  }
 }
 
 function drawNote(ctx, w, y, note) {
@@ -808,7 +835,7 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function renderTableCanvas(items, storeName, quoteNo, note) {
+function renderTableCanvas(items, storeName, quoteNo, note, qrImage) {
   const W = 1080;
   const rowH = 110;
   const headerH = 110 + 74 + 70;
@@ -855,7 +882,7 @@ function renderTableCanvas(items, storeName, quoteNo, note) {
   });
   y += 10;
   y = drawNote(ctx, W, y, note);
-  drawFooter(ctx, W, H - FOOTER_H);
+  drawFooter(ctx, W, H - FOOTER_H, qrImage);
   drawWatermark(ctx, W, H, storeName);
   return canvas;
 }
@@ -1068,7 +1095,7 @@ function drawCard(ctx, row, x, y, cardW, layout) {
   ctx.fillText(`建議售價 ${suggestedLabel}・搭贈後實際成本 ${fmtMoney(row.cost)}`, x + layout.padX, cy + 16);
 }
 
-function renderCardCanvas(items, storeName, quoteNo, note) {
+function renderCardCanvas(items, storeName, quoteNo, note, qrImage) {
   const W = 1080;
   const cols = 2;
   const gapX = 24, gapY = 24;
@@ -1110,7 +1137,7 @@ function renderCardCanvas(items, storeName, quoteNo, note) {
 
   y = y + gridH + 20;
   y = drawNote(ctx, W, y, note);
-  drawFooter(ctx, W, H - FOOTER_H);
+  drawFooter(ctx, W, H - FOOTER_H, qrImage);
   drawWatermark(ctx, W, H, storeName);
   return canvas;
 }
@@ -1132,13 +1159,14 @@ async function drawPreview() {
   } catch (e) {
     items = currentItems().map((row) => ({ ...row, origin: '', tags: [] }));
   }
+  const qrImage = await loadLineQrImage_(); // 失敗回 null，renderXxxCanvas 會退回灰框
   if (token !== previewToken) return; // 畫面已經切走或切換樣式，放棄這次結果
 
   const useTable = state.imageStyle === 'table' || items.length > 8;
   const pageSize = useTable ? 6 : 8;
   const pages = chunk(items, pageSize);
   lastCanvases = pages.map((pageItems) =>
-    useTable ? renderTableCanvas(pageItems, storeName, quoteNo, note) : renderCardCanvas(pageItems, storeName, quoteNo, note)
+    useTable ? renderTableCanvas(pageItems, storeName, quoteNo, note, qrImage) : renderCardCanvas(pageItems, storeName, quoteNo, note, qrImage)
   );
   if (token !== previewToken) return;
   wrap.innerHTML = '';
