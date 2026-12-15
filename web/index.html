@@ -134,6 +134,18 @@
 
 <div class="app-frame" id="app"></div>
 
+<script>
+// 舊分享連結相容：#<span>/</span>q/<token>（舊版 shareQuote() 產生的 hash 連結）自動轉到
+// q.html?t=<token>，已傳出去的舊連結打開即可進報價單頁，不再停在「選擇報價店家」。
+// 2026-12-16：放在所有 script 之前、第一時間轉址，避免先閃一下舊頁面畫面。
+(function () {
+  var legacyQuoteMatch = /^#\/q\/([^/?#]+)/.exec(window.location.hash || '');
+  if (legacyQuoteMatch) {
+    var legacyToken = decodeURIComponent(legacyQuoteMatch[1]);
+    window.location.replace('q.html?t=' + encodeURIComponent(legacyToken));
+  }
+})();
+</script>
 <script src="./access-key-client.js"></script>
 <script src="./mock-api.js"></script>
 <script src="./api.js"></script>
@@ -218,7 +230,11 @@ async function loadStores() {
 /* ---------------- 選店家畫面 ---------------- */
 function renderStoreScreen() {
   const s = state.stores || { today: [], nearby: [] };
-  const rowHtml = (store) => `
+  const rowHtml = (store) => {
+    const dist = store.distance != null && !isNaN(store.distance)
+      ? `${Number(store.distance).toFixed(1)} km`
+      : '—';
+    return `
     <button class="store-row" data-store="${escapeHtml(store.id)}">
       <div style="flex:1;display:flex;flex-direction:column;gap:3px;min-width:0">
         <div class="store-name-row">
@@ -229,8 +245,9 @@ function renderStoreScreen() {
         </div>
         <span class="store-sub">${escapeHtml(store.address)}${store.lastQuote ? `・上次報價 ${store.lastQuote.date}（${store.lastQuote.count} 項）` : ''}${store.customerId ? `・${store.customerId}` : ''}</span>
       </div>
-      <span class="store-dist">${store.distance} km</span>
+      <span class="store-dist">${dist}</span>
     </button>`;
+  };
 
   return `
     <div class="screen active" id="screen-store">
@@ -852,7 +869,7 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function renderTableCanvas(items, storeName, quoteNo, note, qrImage) {
+function renderTableCanvas(items, storeName, quoteNo, note, qrImage, loadedImages) {
   const W = 1080;
   const rowH = 110;
   const headerH = 110 + 74 + 70;
@@ -1037,7 +1054,7 @@ function measureCard(ctx, row, cardW) {
   return { height, tagLines, tagFont, imageSize, infoX, infoW, padX, padTop, headerRowH, middleH, priceBoxH, footLineH, gap, displayName, originLabel, originW, title, titleLineH };
 }
 
-function drawCard(ctx, row, x, y, cardW, layout) {
+function drawCard(ctx, row, x, y, cardW, layout, loadedImages) {
   const { height } = layout;
   ctx.fillStyle = '#FFFFFF';
   ctx.strokeStyle = '#F2B5BF'; ctx.lineWidth = 3;
@@ -1065,15 +1082,40 @@ function drawCard(ctx, row, x, y, cardW, layout) {
   }
   cy += layout.headerRowH + layout.gap;
 
-  // 中段：產品圖佔位（灰色方塊）＋ 規格細字／特色標籤
+  // 中段：產品圖（若有預載成功就畫實際圖片，否則畫灰色佔位）＋ 規格細字／特色標籤
   const imgY = cy + (layout.middleH - layout.imageSize) / 2;
-  ctx.fillStyle = '#EEF2F8';
-  roundRect(ctx, x + layout.padX, imgY, layout.imageSize, layout.imageSize, 12);
-  ctx.fill();
-  ctx.fillStyle = '#8A93A6'; ctx.font = '400 15px "Noto Sans TC", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('產品圖', x + layout.padX + layout.imageSize / 2, imgY + layout.imageSize / 2 + 5);
-  ctx.textAlign = 'left';
+  const imgX = x + layout.padX;
+  const imgSize = layout.imageSize;
+  const imageUrl = row.product.image;
+  const loadedImg = imageUrl ? loadedImages.get(imageUrl) : null;
+  if (loadedImg && loadedImg.width > 0 && loadedImg.height > 0) {
+    // 畫實際產品圖片（object-fit: contain 效果：等比縮放填滿圓角矩形）
+    ctx.save();
+    roundRect(ctx, imgX, imgY, imgSize, imgSize, 12);
+    ctx.clip();
+    // 計算等比縮放尺寸
+    const scale = Math.min(imgSize / loadedImg.width, imgSize / loadedImg.height);
+    const drawW = loadedImg.width * scale;
+    const drawH = loadedImg.height * scale;
+    const drawX = imgX + (imgSize - drawW) / 2;
+    const drawY = imgY + (imgSize - drawH) / 2;
+    ctx.drawImage(loadedImg, drawX, drawY, drawW, drawH);
+    ctx.restore();
+    // 圓角邊框
+    ctx.strokeStyle = '#D5DCE8';
+    ctx.lineWidth = 1;
+    roundRect(ctx, imgX, imgY, imgSize, imgSize, 12);
+    ctx.stroke();
+  } else {
+    // 灰色佔位
+    ctx.fillStyle = '#EEF2F8';
+    roundRect(ctx, imgX, imgY, imgSize, imgSize, 12);
+    ctx.fill();
+    ctx.fillStyle = '#8A93A6'; ctx.font = '400 15px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('產品圖', imgX + imgSize / 2, imgY + imgSize / 2 + 5);
+    ctx.textAlign = 'left';
+  }
 
   ctx.fillStyle = '#5A6478'; ctx.font = '400 20px "Noto Sans TC", sans-serif';
   ctx.fillText(row.product.displaySpec, x + layout.infoX, cy + 24);
@@ -1112,7 +1154,7 @@ function drawCard(ctx, row, x, y, cardW, layout) {
   ctx.fillText(`建議售價 ${suggestedLabel}・搭贈後實際成本 ${fmtMoney(row.cost)}`, x + layout.padX, cy + 16);
 }
 
-function renderCardCanvas(items, storeName, quoteNo, note, qrImage) {
+function renderCardCanvas(items, storeName, quoteNo, note, qrImage, loadedImages) {
   const W = 1080;
   const cols = 2;
   const gapX = 24, gapY = 24;
@@ -1149,7 +1191,7 @@ function renderCardCanvas(items, storeName, quoteNo, note, qrImage) {
     const x = 40 + col * (cardW + gapX);
     let cy = y;
     for (let k = 0; k < r; k++) cy += rowHeights[k] + gapY;
-    drawCard(ctx, row, x, cy, cardW, layouts[i]);
+    drawCard(ctx, row, x, cy, cardW, layouts[i], loadedImages);
   });
 
   y = y + gridH + 20;
@@ -1179,11 +1221,18 @@ async function drawPreview() {
   const qrImage = await loadLineQrImage_(); // 失敗回 null，renderXxxCanvas 會退回灰框
   if (token !== previewToken) return; // 畫面已經切走或切換樣式，放棄這次結果
 
+  // 預載所有產品圖片（跨域需用 crossOrigin="anonymous"，Worker 需回 CORS 標頭）
+  const imageUrls = items
+    .map((row) => row.product.image)
+    .filter(Boolean);
+  const loadedImages = await preloadImages(imageUrls);
+  if (token !== previewToken) return;
+
   const useTable = state.imageStyle === 'table' || items.length > 8;
   const pageSize = useTable ? 6 : 8;
   const pages = chunk(items, pageSize);
   lastCanvases = pages.map((pageItems) =>
-    useTable ? renderTableCanvas(pageItems, storeName, quoteNo, note, qrImage) : renderCardCanvas(pageItems, storeName, quoteNo, note, qrImage)
+    useTable ? renderTableCanvas(pageItems, storeName, quoteNo, note, qrImage, loadedImages) : renderCardCanvas(pageItems, storeName, quoteNo, note, qrImage, loadedImages)
   );
   if (token !== previewToken) return;
   wrap.innerHTML = '';
@@ -1196,14 +1245,35 @@ async function drawPreview() {
   });
 }
 
+// 預載圖片陣列，回傳 Map<url, HTMLImageElement>（失敗的會是 null）
+async function preloadImages(urls) {
+  const map = new Map();
+  await Promise.all(urls.map(async (url) => {
+    if (!url || map.has(url)) return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    try {
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = url;
+      });
+      map.set(url, img);
+    } catch (e) {
+      map.set(url, null);
+    }
+  }));
+  return map;
+}
+
 function canvasToBlob(canvas) {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
 
 async function shareQuote() {
   const token = state.savedQuote ? state.savedQuote.token : 'preview';
-  const url = `${location.origin}${location.pathname.replace(/index\.html$/, '')}#/q/${token}`;
-  const text = `穎昱生技報價單－${state.store.name}`;
+  const url = `${location.origin}${location.pathname.replace(/index\.html$/, '')}q.html?t=${encodeURIComponent(token)}`;
+  const text = '穎昱生技報價單'; // 僅保留標題，店名等細節在圖片內，避免 LINE 官方帳號擋攔
   try {
     const blobs = await Promise.all(lastCanvases.map(canvasToBlob));
     const files = blobs.map((b, i) => new File([b], `報價圖_${i + 1}.png`, { type: 'image/png' }));
