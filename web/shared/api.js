@@ -63,12 +63,24 @@
     return { buy: parseInt(m[1], 10), gift: parseInt(m[2], 10) };
   }
 
-  // 實際成本＝進價×買量÷(買量＋贈量)，四捨五入；毛利＝建議售價－實際成本
+  // 店家毛利＝建議售價－報價單價（批發價），四捨五入到元。
+  // 一定要用報價單價算，不可用搭贈折算的實際成本；實際成本與業務內部毛利是店家不可見欄位
+  // （2026-12-16 使用者確認），不得出現在 /api/q/* 回應或店家頁資料裡。
   function calc(price, giftStr, suggestedPrice) {
-    const { buy, gift } = parseGift(giftStr);
-    const actualCost = Math.round((price * buy) / (buy + gift));
-    const profit = suggestedPrice != null ? suggestedPrice - actualCost : null;
-    return { actualCost, profit };
+    const storeProfit = (price != null && suggestedPrice != null && !isNaN(Number(price)) && !isNaN(Number(suggestedPrice)))
+      ? Math.round(Number(suggestedPrice) - Number(price))
+      : null;
+    return { storeProfit };
+  }
+
+  // 舊版 Worker 回應可能還帶著實際成本／毛利（用實際成本算的業務內部毛利）：進到頁面資料前一律剝除；
+  // 店家毛利缺值時用同一公式（建議售價－報價單價）兜底補算，讓新舊 Worker 並存期也不會數字對不上。
+  function sanitizePublicItem(item) {
+    if (!item || typeof item !== 'object') return item;
+    delete item.實際成本;
+    delete item.毛利;
+    if (item.店家毛利 == null) item.店家毛利 = calc(item.報價單價, item.搭贈, item.建議售價).storeProfit;
+    return item;
   }
 
   function loadDetail(id) {
@@ -94,7 +106,7 @@
     return Promise.all(
       MOCK_ITEMS.map((it) =>
         loadDetail(it.id).then((d) => {
-          const { actualCost, profit } = calc(it.price, it.gift, d.建議售價);
+          const { storeProfit } = calc(it.price, it.gift, d.建議售價);
           return {
             產品ID: it.id,
             檔名: it.id + '.json',
@@ -105,8 +117,7 @@
             報價單價: it.price,
             搭贈: it.gift,
             建議售價: d.建議售價,
-            實際成本: actualCost,
-            毛利: profit,
+            店家毛利: storeProfit,
             產品圖片: ''
           };
         })
@@ -124,13 +135,13 @@
     const item = MOCK_ITEMS.find((it) => it.id === id);
     if (!item) return Promise.reject(notFound());
     return loadDetail(item.id).then((d) => {
-      const { actualCost, profit } = calc(item.price, item.gift, d.建議售價);
-      return Object.assign({}, d, {
+      const { storeProfit } = calc(item.price, item.gift, d.建議售價);
+      return sanitizePublicItem(Object.assign({}, d, {
         報價單價: item.price,
         搭贈: item.gift,
-        實際成本: actualCost,
-        毛利: profit
-      });
+        建議售價: d.建議售價,
+        店家毛利: storeProfit
+      }));
     });
   }
 
@@ -158,12 +169,14 @@
       if (isMock) return mockGetQuote();
       return realFetch('/api/q/' + encodeURIComponent(token)).then((q) => {
         q.日期 = formatApiDate(q.日期);
+        (q.品項 || []).forEach(sanitizePublicItem);
         return q;
       });
     },
     getProduct(token, fileNameOrId) {
       if (isMock) return mockGetProduct(fileNameOrId.replace(/\.json$/i, ''));
-      return realFetch('/api/q/' + encodeURIComponent(token) + '/product/' + encodeURIComponent(fileNameOrId));
+      return realFetch('/api/q/' + encodeURIComponent(token) + '/product/' + encodeURIComponent(fileNameOrId))
+        .then((p) => sanitizePublicItem(p));
     }
   };
 })();

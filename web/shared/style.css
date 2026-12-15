@@ -44,7 +44,7 @@ main.body-scroll{flex:1;overflow-y:auto}
 .dash-chip{border:1.5px dashed var(--faint);border-radius:6px;padding:1px 7px;font-size:12px;color:var(--ink)}
 
 /* 價格格 */
-.price-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:#FFF8D6;border-radius:12px;padding:10px 12px;gap:6px;align-items:end}
+.price-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#FFF8D6;border-radius:12px;padding:10px 12px;gap:6px;align-items:end}
 .price-grid .col{display:flex;flex-direction:column;gap:2px}
 .price-grid .lbl{font-size:11px;color:var(--sub)}
 .price-grid .val{font-size:24px;font-weight:900;color:var(--red);line-height:1.15}

@@ -60,6 +60,14 @@ function parseContractTag(remark) {
   return { tag: m ? `簽約 ${m[1]}萬・回饋${m[2]}%` : null, lines };
 }
 
+// 店家毛利＝建議售價－報價單價（批發價），四捨五入；API 沒帶時用同一公式兜底，絕不用實際成本算
+function storeProfitOf(item) {
+  if (item.店家毛利 != null) return item.店家毛利;
+  return (item.建議售價 != null && item.報價單價 != null)
+    ? Math.round(Number(item.建議售價) - Number(item.報價單價))
+    : null;
+}
+
 function itemCardHtml(item, token) {
   const id = (item.檔名 || item.產品ID + '.json').replace(/\.json$/i, '');
   const href = `p.html?t=${encodeURIComponent(token)}&id=${encodeURIComponent(id)}`;
@@ -68,9 +76,7 @@ function itemCardHtml(item, token) {
   const giftHtml = item.搭贈
     ? `<span class="gift-val">${escapeHtml(item.搭贈)}</span>`
     : `<span class="gift-none">—</span>`;
-  const subBits = [];
-  if (item.建議售價 != null) subBits.push(`建議售價 ${item.建議售價.toLocaleString()}`);
-  if (item.實際成本 != null) subBits.push(`實際成本 ${item.實際成本.toLocaleString()}`);
+  const storeProfit = storeProfitOf(item);
 
   return `
     <a class="item-link" href="${href}">
@@ -86,12 +92,13 @@ function itemCardHtml(item, token) {
         </div>
       </div>
       <div class="price-grid">
-        <div class="col"><span class="lbl">進價</span><span class="val">${item.報價單價.toLocaleString()}</span></div>
-        <div class="col"><span class="lbl">搭贈</span>${giftHtml}</div>
-        <div class="col"><span class="lbl">每盒毛利</span><span class="val" style="color:var(--green)">${item.毛利 != null ? item.毛利.toLocaleString() : '—'}</span></div>
+        <div class="col"><span class="lbl">批發價</span><span class="val">${item.報價單價.toLocaleString()}</span></div>
+        <div class="col"><span class="lbl">建議售價</span><span class="val plain">${item.建議售價 != null ? item.建議售價.toLocaleString() : '—'}</span></div>
+        <div class="col"><span class="lbl">店家毛利</span><span class="val" style="color:var(--green)">${storeProfit != null ? storeProfit.toLocaleString() : '—'}</span></div>
+        ${item.搭贈 ? `<div class="col"><span class="lbl">搭贈</span>${giftHtml}</div>` : ''}
       </div>
       <div class="item-sub-row">
-        <span>${escapeHtml(subBits.join('・'))}</span>
+        <span></span>
         <span class="more">成分・劑量・影片
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
         </span>

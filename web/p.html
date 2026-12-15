@@ -127,8 +127,17 @@ function compareSectionHtml(cmp) {
     </section>`;
 }
 
+// 店家毛利＝建議售價－報價單價（批發價），四捨五入；API 沒帶時用同一公式兜底，絕不用實際成本算
+function storeProfitOf(p) {
+  if (p.店家毛利 != null) return p.店家毛利;
+  return (p.建議售價 != null && p.報價單價 != null)
+    ? Math.round(Number(p.建議售價) - Number(p.報價單價))
+    : null;
+}
+
 function render(p) {
   const videoSrc = youtubeEmbedSrc(p.影片);
+  const storeProfit = storeProfitOf(p);
   contentEl.outerHTML = `
     <div id="content">
       <section class="hero-section">
@@ -140,9 +149,10 @@ function render(p) {
         <h1>${escapeHtml(p.產品名稱)}</h1>
         ${p.一句話定位 ? `<span class="hero-sub">${escapeHtml(p.一句話定位)}</span>` : ''}
         <div class="price-grid">
-          <div class="col"><span class="lbl">您的進價</span><span class="val">${p.報價單價.toLocaleString()}</span></div>
-          <div class="col"><span class="lbl">搭贈</span>${p.搭贈 ? `<span class="val plain" style="color:var(--red)">${escapeHtml(p.搭贈)}</span>` : `<span class="gift-none">—</span>`}</div>
+          <div class="col"><span class="lbl">批發價</span><span class="val">${p.報價單價.toLocaleString()}</span></div>
           <div class="col"><span class="lbl">建議售價</span><span class="val plain">${p.建議售價 != null ? p.建議售價.toLocaleString() : '—'}</span></div>
+          <div class="col"><span class="lbl">店家毛利</span><span class="val" style="color:var(--green)">${storeProfit != null ? storeProfit.toLocaleString() : '—'}</span></div>
+          ${p.搭贈 ? `<div class="col"><span class="lbl">搭贈</span><span class="val plain" style="color:var(--red)">${escapeHtml(p.搭贈)}</span></div>` : ''}
         </div>
       </section>
       <main class="body-scroll">
