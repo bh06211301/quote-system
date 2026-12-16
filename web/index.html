@@ -66,7 +66,9 @@
   .check-badge{position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:999px;background:var(--blue);display:flex;align-items:center;justify-content:center}
   footer.bar{background:#fff;border-top:1px solid var(--line);padding:12px 16px calc(14px + env(safe-area-inset-bottom));display:flex;gap:12px;align-items:center}
   .primary-btn{flex:none;min-height:50px;padding:0 22px;background:var(--blue);color:#fff;border-radius:14px;font-size:16px;font-weight:700;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
-  .primary-btn[disabled]{opacity:.5;cursor:default}
+  .primary-btn[disabled]{opacity:.5;cursor:not-allowed}
+  /* 提交中（fix10）：反灰＋禁止游標；disabled 本身也會擋下後續點擊，這支 class 與下方 busy 旗標雙重防連點 */
+  .primary-btn.busy{opacity:.5;cursor:not-allowed}
 
   /* 編輯報價 */
   main.body{flex:1;padding:16px;display:flex;flex-direction:column;gap:14px;overflow-y:auto}
@@ -156,7 +158,7 @@
 <body>
 
 <div class="app-frame" id="app"></div>
-<div class="version-tag">v2026-12-16-fix8</div>
+<div class="version-tag">v2026-12-16-fix10</div>
 
 <script>
 // 舊分享連結相容：#<span>/</span>q/<token>（舊版 shareQuote() 產生的 hash 連結）自動轉到
@@ -802,22 +804,51 @@ function bindEvents() {
   el.querySelector('[data-action="back-to-edit"]')?.addEventListener('click', () => goto('edit'));
 }
 
-async function submitQuote() {
-  const items = state.selectedIds.map((id) => {
-    const product = state.products.find((p) => p.id === id);
-    const it = state.items[id];
-    return { productId: id, name: product.name, price: Number(it.price) || 0, gift: it.gift || '' };
-  });
-  const payload = {
-    storeId: state.store.id,
-    storeName: state.store.name,
-    customerId: state.store.customerId,
-    note: state.note,
-    items
-  };
-  const res = await QuoteAPI.submitQuote(payload);
-  state.savedQuote = res;
-  goto('preview');
+// fix10：送出中旗標——同一時間只允許一次 submitQuote，避免連點重複送出（與按鈕 disabled 雙重保險）
+let submittingQuote_ = false;
+
+async function submitQuote(event) {
+  // 防連點：上一筆還沒送完就直接忽略這次點擊（disabled 已擋滑鼠點擊，鍵盤 Enter 觸發等路徑靠此旗標）
+  if (submittingQuote_) return;
+  submittingQuote_ = true;
+
+  // 點擊後立即反灰並顯示「讀取中…」；存下原文字，finally 一律恢復，避免失敗後按鈕卡住
+  const btn = (event && event.currentTarget) || el.querySelector('[data-action="submit-quote"]');
+  const originalLabel = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.classList.add('busy');
+    btn.textContent = '讀取中…';
+  }
+
+  try {
+    const items = state.selectedIds.map((id) => {
+      const product = state.products.find((p) => p.id === id);
+      const it = state.items[id];
+      return { productId: id, name: product.name, price: Number(it.price) || 0, gift: it.gift || '' };
+    });
+    const payload = {
+      storeId: state.store.id,
+      storeName: state.store.name,
+      customerId: state.store.customerId,
+      note: state.note,
+      items
+    };
+    const res = await QuoteAPI.submitQuote(payload);
+    state.savedQuote = res;
+    goto('preview');
+  } catch (err) {
+    // 失敗訊息維持原本風格（與重新載入失敗同一句型）；按鈕在 finally 恢復，可直接重按
+    alert('送出失敗：' + (err && err.message || err));
+  } finally {
+    submittingQuote_ = false;
+    // 成功時畫面已切到預覽、按鈕元素可能已被 render() 換掉，元素還在才恢復，不丟錯
+    if (btn && btn.isConnected) {
+      btn.disabled = false;
+      btn.classList.remove('busy');
+      btn.textContent = originalLabel;
+    }
+  }
 }
 
 /* ---------------- 報價圖（canvas） ---------------- */
