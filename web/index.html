@@ -134,7 +134,7 @@
 <body>
 
 <div class="app-frame" id="app"></div>
-<div class="version-tag">v2026-12-16-fix2</div>
+<div class="version-tag">v2026-12-16-fix6</div>
 
 <script>
 // 舊分享連結相容：#<span>/</span>q/<token>（舊版 shareQuote() 產生的 hash 連結）自動轉到
@@ -239,8 +239,36 @@ async function loadStores() {
 }
 
 /* ---------------- 選店家畫面 ---------------- */
+// 依狀態分組排序：發現 → 初訪後 → 正式客戶（要開發的名單在最上面），未知狀態最後；
+// 組內依上次報價日期由新到舊，沒有上次報價的排在組內最後，同日期依店名穩定排序（localeCompare）。
+// 只改前端渲染順序，不改資料來源（today／nearby 仍分別由 api.js／mock-api.js 提供）。
+const STORE_STATUS_ORDER = { '正式客戶': 2 };
+function storeStatusRank_(store) {
+  if (store.type === '正式客戶') return STORE_STATUS_ORDER['正式客戶'];
+  if (store.stage === '發現') return 0;
+  if (store.stage === '初訪後') return 1;
+  return 3; // 未知／其他階段（如二訪後）排最後，正式客戶之後
+}
+function sortStoresByStatus_(stores) {
+  return [...stores].sort((a, b) => {
+    const rankDiff = storeStatusRank_(a) - storeStatusRank_(b);
+    if (rankDiff) return rankDiff;
+    const dateA = a.lastQuote && a.lastQuote.date ? String(a.lastQuote.date) : '';
+    const dateB = b.lastQuote && b.lastQuote.date ? String(b.lastQuote.date) : '';
+    if (dateA !== dateB) {
+      if (!dateA) return 1;
+      if (!dateB) return -1;
+      return dateB.localeCompare(dateA);
+    }
+    return String(a.name || '').localeCompare(String(b.name || ''), 'zh-Hant');
+  });
+}
 function renderStoreScreen() {
-  const s = state.stores || { today: [], nearby: [] };
+  const rawStores = state.stores || { today: [], nearby: [] };
+  const s = {
+    today: sortStoresByStatus_(rawStores.today || []),
+    nearby: sortStoresByStatus_(rawStores.nearby || [])
+  };
   const rowHtml = (store) => {
     const dist = fmtDistance(store.distance);
     return `
@@ -278,7 +306,7 @@ function renderStoreScreen() {
       </div>
       <div style="flex:1;overflow-y:auto">
         ${s.today.length ? `<h2 class="section-title">今天要去（今日清單）</h2><div class="store-list">${s.today.map(rowHtml).join('')}</div>` : ''}
-        <h2 class="section-title">附近（依距離）</h2>
+        <h2 class="section-title">附近</h2>
         <div class="store-list">${s.nearby.map(rowHtml).join('') || '<div class="empty-hint">沒有符合的店家</div>'}</div>
         <button class="manual-btn" data-action="manual-store">找不到？手動輸入店名</button>
       </div>
