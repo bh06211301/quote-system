@@ -99,6 +99,9 @@ footer.action-bar{margin-top:auto;background:#fff;border-top:1px solid var(--lin
 /* v2026-12-16-fix2：照片載入成功（.is-loaded）才顯示，載入中／失敗維持灰框「產品照片」 */
 .product-photo img:not(.is-loaded){opacity:0}
 .product-photo img.is-loaded{opacity:1;position:relative;z-index:1;background:var(--chip-bg)}
+/* v2026-12-16-fix3：依 pid 對應到的那一個規格（p.html 價格區上方／q.html 卡片資訊區）*/
+.spec-line{font-size:15px;font-weight:900;color:var(--blue)}
+.spec-hint{font-size:12px;font-weight:700;color:var(--amber-text);background:var(--amber-bg);border-radius:8px;padding:4px 8px}
 /* 版本標記（q.html／p.html 右下角，沿用 index.html 的樣式）*/
 .version-tag{position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:9999;pointer-events:none;font-size:10px;color:#8A93A6;background:rgba(255,255,255,.8);padding:2px 6px;border-radius:999px;border:1px solid #E3E7EF}
 .hero-section{background:#fff;padding:18px;display:flex;flex-direction:column;gap:12px}

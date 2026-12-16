@@ -96,10 +96,20 @@
   const MOCK_QUOTE_NO = 'Q26121201';
   const MOCK_DATE = '2026/12/12';
   const MOCK_REMARK = '簽約方案：合約金額 5 萬，期末依累積進貨回饋 10%\n首次進貨滿 1 萬，加贈陳列架一座';
+  // v2026-12-16-fix3：富美樂B錠同一份產品 JSON 共用 50粒／100粒 兩個規格；
+  // 假報價刻意放兩筆（產品ID 6ES=50粒、6C=100粒、共用同一 detail id），
+  // 用來驗證 p.html／q.html 依 &pid= 顯示對應的那一個規格，不可混淆。
   const MOCK_ITEMS = [
     { id: '葉黃素-新葉黃素第二代膠囊(易晶明)', price: 480, gift: '10+1' },
     { id: '葡萄糖胺-諾立維他鈣', price: 500, gift: '12+1' },
-    { id: '檸檬酸鈣-新勇力優鈣', price: 380, gift: '' }
+    { id: '檸檬酸鈣-新勇力優鈣', price: 380, gift: '' },
+    { id: 'b-50維他命-富美樂B錠(富維康B-50)', 產品ID: '6ES', price: 280, gift: '' },
+    { id: 'b-50維他命-富美樂B錠(富維康B-50)', 產品ID: '6C', price: 400, gift: '' }
+  ];
+  // mock 版「產品清單」中這兩個規格的顯示規格（對應真實 /api/quote/products 每個產品ID 一列）
+  const MOCK_PRODUCT_SPEC_ROWS = [
+    { 產品ID: '6ES', 顯示規格: '50粒', 包裝: '' },
+    { 產品ID: '6C', 顯示規格: '100粒', 包裝: '' }
   ];
 
   function mockGetQuote() {
@@ -108,7 +118,7 @@
         loadDetail(it.id).then((d) => {
           const { storeProfit } = calc(it.price, it.gift, d.建議售價);
           return {
-            產品ID: it.id,
+            產品ID: it.產品ID || it.id,
             檔名: it.id + '.json',
             品名: d.產品名稱,
             顯示規格: d.顯示規格 || d.規格 || '',
@@ -131,8 +141,11 @@
     }));
   }
 
-  function mockGetProduct(id) {
-    const item = MOCK_ITEMS.find((it) => it.id === id);
+  function mockGetProduct(id, pid) {
+    // v2026-12-16-fix3：同一個 detail id 可能有多個規格（6ES／6C）：
+    // 有 &pid= 就優先找該產品ID 那筆的價格；沒有就找第一筆同 id 的（維持舊行為）。
+    const item = (pid && MOCK_ITEMS.find((it) => it.id === id && it.產品ID === pid))
+      || MOCK_ITEMS.find((it) => it.id === id);
     if (!item) return Promise.reject(notFound());
     return loadDetail(item.id).then((d) => {
       const { storeProfit } = calc(item.price, item.gift, d.建議售價);
@@ -181,11 +194,43 @@
     return '';
   }
 
+  // v2026-12-16-fix3：依「這張報價單上那個規格的產品ID」查它確切的顯示規格。
+  // 優先序（不猜測）：
+  // 1) GET /api/quote/products 裡該 產品ID 的「顯示規格」，沒有就用同列「包裝」；
+  //    （Worker 目前每列產品ID 回 顯示規格，包裝欄尚未回傳，容錯讀取、之後補欄位自動生效）
+  // 2) 都沒有時回 null，由呼叫端退回顯示產品 JSON 原本的顯示規格／規格 文字
+  //    （那可能是「50粒／100粒」這種共用多規格字串）並提示重新從報價單點進來。
+  // mock 模式改讀 MOCK_PRODUCT_SPEC_ROWS，不打任何真實端點。
+  // 結果只在頁面生命週期內快取一次（q.html 一張單多品項共用），失敗回 null 不拋錯。
+  let productSpecRowsPromise = null;
+  function loadProductSpecRows() {
+    if (!productSpecRowsPromise) {
+      productSpecRowsPromise = isMock
+        ? Promise.resolve(MOCK_PRODUCT_SPEC_ROWS)
+        : realFetch('/api/quote/products').then((res) => (res && res.products) || []).catch(() => null);
+    }
+    return productSpecRowsPromise;
+  }
+  function cleanSpecText(v) {
+    return String(v == null ? '' : v).replace(/\//g, '').trim();
+  }
+  function getProductSpec(pid) {
+    const want = String(pid || '').trim();
+    if (!want) return Promise.resolve(null);
+    return loadProductSpecRows().then((rows) => {
+      if (!rows) return null;
+      const row = rows.find((r) => String(r.產品ID || '').trim() === want);
+      if (!row) return null;
+      return cleanSpecText(row.顯示規格) || cleanSpecText(row.包裝) || null;
+    });
+  }
+
   window.QuoteAPI = {
     isMock,
     calc,
     resolveUrl,
     photoUrl,
+    getProductSpec,
     getQuote(token) {
       if (isMock) return mockGetQuote();
       return realFetch('/api/q/' + encodeURIComponent(token)).then((q) => {
@@ -194,8 +239,8 @@
         return q;
       });
     },
-    getProduct(token, fileNameOrId) {
-      if (isMock) return mockGetProduct(fileNameOrId.replace(/\.json$/i, ''));
+    getProduct(token, fileNameOrId, pid) {
+      if (isMock) return mockGetProduct(fileNameOrId.replace(/\.json$/i, ''), pid);
       return realFetch('/api/q/' + encodeURIComponent(token) + '/product/' + encodeURIComponent(fileNameOrId))
         .then((p) => sanitizePublicItem(p));
     }

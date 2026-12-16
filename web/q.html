@@ -12,7 +12,7 @@
 <!-- <meta property="og:image" content="./assets/og-logo.png"> -->
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix2">
+<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix3">
 </head>
 <body>
 
@@ -29,8 +29,8 @@
   </div>
 </div>
 
-<script src="./shared/api.js?v=2026-12-16-fix2"></script>
-<script src="./shared/watermark.js?v=2026-12-16-fix2"></script>
+<script src="./shared/api.js?v=2026-12-16-fix3"></script>
+<script src="./shared/watermark.js?v=2026-12-16-fix3"></script>
 <script>
 'use strict';
 
@@ -81,7 +81,16 @@ function thumbHtml(item) {
   </span>`;
 }
 
-function itemCardHtml(item, token) {
+// v2026-12-16-fix3：這張卡片那個規格的顯示文字。優先用 &pid= 那個產品ID
+// 去產品清單查「顯示規格」（沒有就同列「包裝」），見 shared/api.js 的
+// QuoteAPI.getProductSpec()；查不到才退回品項原本的「顯示規格」（可能是
+// 「50粒／100粒」這種共用多規格字串），由呼叫端同時標示需重新點進確認。
+function specTextOf(item, specFromList) {
+  if (specFromList) return { text: specFromList, exact: true };
+  return { text: String(item.顯示規格 || item.包裝 || '').trim(), exact: false };
+}
+
+function itemCardHtml(item, token, specFromList) {
   const id = (item.檔名 || item.產品ID + '.json').replace(/\.json$/i, '');
   // v2026-12-16-fix2：多帶 &pid=<這張報價單上那個規格的產品ID>，讓 p.html 組
   // /product-photo/<pid>.jpg（產品端點不會回 產品ID／產品圖片，見 shared/api.js 的 photoUrl 說明）。
@@ -91,6 +100,7 @@ function itemCardHtml(item, token) {
     ? `&pid=${encodeURIComponent(pid)}` : '';
   const href = `p.html?t=${encodeURIComponent(token)}&id=${encodeURIComponent(id)}${pidQuery}`;
   const origin = originLabel(item.產地);
+  const spec = specTextOf(item, specFromList);
   const tags = (item.特色標籤 || []).map((t) => `<span class="dash-chip">${escapeHtml(t)}</span>`).join('');
   const giftHtml = item.搭贈
     ? `<span class="gift-val">${escapeHtml(item.搭贈)}</span>`
@@ -106,7 +116,9 @@ function itemCardHtml(item, token) {
       <div class="item-media">
         <div class="thumb">${thumbHtml(item)}</div>
         <div class="info">
-          <span class="fullname">${escapeHtml(item.品名)}<span class="spec">　${escapeHtml(item.顯示規格 || '')}</span></span>
+          <span class="fullname">${escapeHtml(item.品名)}<span class="spec">　${escapeHtml(spec.text)}</span></span>
+          ${spec.text ? `<span class="spec-line">規格：${escapeHtml(spec.text)}</span>` : ''}
+          ${!spec.exact && spec.text ? `<span class="spec-hint">規格無法確認，請重新從報價單點進來</span>` : ''}
           <div class="feature-row">${tags}</div>
         </div>
       </div>
@@ -125,7 +137,16 @@ function itemCardHtml(item, token) {
     </a>`;
 }
 
-function render(quote) {
+// v2026-12-16-fix3：先依每個品項的產品ID 查產品清單裡它那個規格的顯示規格，
+// 再渲染卡片（getProductSpec 內部只打一次 /api/quote/products 並快取結果，
+// 查不到的品項會退回原本的顯示規格並在卡片上提示，見 specTextOf）。
+async function attachSpecs(quote) {
+  const items = quote.品項 || [];
+  const specs = await Promise.all(items.map((it) => QuoteAPI.getProductSpec(it.產品ID).catch(() => null)));
+  return items.map((it, i) => ({ item: it, spec: specs[i] }));
+}
+
+function render(quote, resolvedItems) {
   const { tag, lines } = parseContractTag(quote.整張備註);
   const remarkHtml = lines.map((line, i) => {
     const m = i === 0 ? line.match(/^(簽約方案[:：])(.*)$/) : null;
@@ -145,7 +166,7 @@ function render(quote) {
       </section>
       <main class="body-scroll">
         <div class="quote-items">
-          ${quote.品項.map((it) => itemCardHtml(it, token)).join('')}
+          ${(resolvedItems || (quote.品項 || []).map((it) => ({ item: it, spec: null }))).map(({ item, spec }) => itemCardHtml(item, token, spec)).join('')}
           ${lines.length ? `<section class="remark-box"><span class="title">備註</span>${remarkHtml}<span style="font-size:12px;color:var(--sub)">本公司不經營網路通路，價格穩定有保障。</span></section>` : ''}
         </div>
       </main>
@@ -169,7 +190,7 @@ if (!token) {
   renderState('缺少報價連結參數', '請確認連結是否完整（需包含 ?t=）');
 } else {
   QuoteAPI.getQuote(token)
-    .then(render)
+    .then((quote) => attachSpecs(quote).then((resolved) => render(quote, resolved)))
     .catch((err) => {
       if (err && err.status === 404) {
         renderState('此報價已失效，請聯絡業務');
@@ -179,11 +200,11 @@ if (!token) {
     });
 }
 
-// 版本標記（v2026-12-16-fix2）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
+// 版本標記（v2026-12-16-fix3）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
 (function () {
   var tag = document.createElement('div');
   tag.className = 'version-tag';
-  tag.textContent = 'v2026-12-16-fix2';
+  tag.textContent = 'v2026-12-16-fix3';
   document.body.appendChild(tag);
 })();
 </script>

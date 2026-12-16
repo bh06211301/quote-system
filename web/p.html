@@ -12,7 +12,7 @@
 <!-- <meta property="og:image" content="./assets/og-logo.png"> -->
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix2">
+<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix3">
 </head>
 <body>
 
@@ -28,8 +28,8 @@
   </div>
 </div>
 
-<script src="./shared/api.js?v=2026-12-16-fix2"></script>
-<script src="./shared/watermark.js?v=2026-12-16-fix2"></script>
+<script src="./shared/api.js?v=2026-12-16-fix3"></script>
+<script src="./shared/watermark.js?v=2026-12-16-fix3"></script>
 <script>
 'use strict';
 
@@ -152,19 +152,42 @@ function productPhotoHtml(p) {
            onerror="this.closest('.product-photo').classList.add('photo-failed');this.remove()">`;
 }
 
-function render(p) {
+// v2026-12-16-fix3：這張報價單上那個規格的顆粒數／包裝文字。
+// 優先用 &pid= 對應的產品ID 去產品清單（/api/quote/products）查「顯示規格」
+// （沒有的話同列「包裝」），見 shared/api.js 的 QuoteAPI.getProductSpec()；
+// 找不到才退回產品 JSON 原本的「顯示規格」「規格」（可能是「50粒／100粒」
+// 這種共用多規格字串），畫面上同時提示「請重新從報價單點進來」，絕不猜測哪一種。
+function resolveSpec(p, specFromList) {
+  const fallback = String(p.顯示規格 || p.規格 || '').trim();
+  if (specFromList) return { text: specFromList, exact: true, fallback };
+  return { text: fallback, exact: false, fallback };
+}
+
+function render(p, resolvedSpec) {
   const videoSrc = youtubeEmbedSrc(p.影片);
   const storeProfit = storeProfitOf(p);
+  const spec = resolvedSpec || resolveSpec(p, null);
+  const titleText = spec.exact && spec.text
+    ? `${p.產品名稱}・${spec.text}`
+    : p.產品名稱;
+  const specLineHtml = spec.text
+    ? `<div class="spec-line">規格：${escapeHtml(spec.text)}</div>`
+    : '';
+  const specHintHtml = spec.exact
+    ? ''
+    : `<div class="spec-hint">規格無法確認，請重新從報價單點進來</div>`;
   contentEl.outerHTML = `
     <div id="content">
       <section class="hero-section">
         <div class="product-photo">產品照片${productPhotoHtml(p)}</div>
         <div class="quote-tags">
           ${p.產地 ? `<span class="badge-outline">${escapeHtml(p.產地.split('（')[0])}</span>` : ''}
-          ${p.顯示規格 ? `<span class="badge-outline faint">${escapeHtml(p.顯示規格)}</span>` : ''}
+          ${spec.text ? `<span class="badge-outline faint">${escapeHtml(spec.text)}</span>` : ''}
         </div>
-        <h1>${escapeHtml(p.產品名稱)}</h1>
+        <h1>${escapeHtml(titleText)}</h1>
         ${p.一句話定位 ? `<span class="hero-sub">${escapeHtml(p.一句話定位)}</span>` : ''}
+        ${specLineHtml}
+        ${specHintHtml}
         <div class="price-grid">
           <div class="col"><span class="lbl">批發價</span><span class="val">${p.報價單價.toLocaleString()}</span></div>
           <div class="col"><span class="lbl">建議售價</span><span class="val plain">${p.建議售價 != null ? p.建議售價.toLocaleString() : '—'}</span></div>
@@ -217,8 +240,10 @@ const LINE_LINK_P = 'https://line.me/ti/p/PAdW83rWMy';
 if (!token || !productId) {
   renderState('缺少連結參數', '請確認連結是否完整（需包含 ?t= 與 ?id=）');
 } else {
-  QuoteAPI.getProduct(token, productId)
-    .then(render)
+  QuoteAPI.getProduct(token, productId, pidParam)
+    // v2026-12-16-fix3：先依 &pid= 查這張單上那個規格的確切顯示規格，查不到才退回
+    // 產品 JSON 原本的顯示規格／規格 並在畫面提示重新從報價單點進來（見上方 resolveSpec）。
+    .then((p) => QuoteAPI.getProductSpec(pidParam).then((specFromList) => render(p, resolveSpec(p, specFromList))))
     .catch((err) => {
       if (err && err.status === 404) {
         renderState('此報價已失效，請聯絡業務');
@@ -228,11 +253,11 @@ if (!token || !productId) {
     });
 }
 
-// 版本標記（v2026-12-16-fix2）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
+// 版本標記（v2026-12-16-fix3）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
 (function () {
   var tag = document.createElement('div');
   tag.className = 'version-tag';
-  tag.textContent = 'v2026-12-16-fix2';
+  tag.textContent = 'v2026-12-16-fix3';
   document.body.appendChild(tag);
 })();
 </script>
