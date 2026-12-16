@@ -78,8 +78,11 @@ footer.action-bar{margin-top:auto;background:#fff;border-top:1px solid var(--lin
 .item-top-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .item-top-row .pname{font-size:19px;font-weight:900}
 .item-media{display:flex;gap:12px}
-.item-media .thumb{width:96px;height:96px;flex:none;border-radius:12px;background:var(--chip-bg);font-size:11px;color:var(--sub);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.item-media .thumb{width:96px;height:96px;flex:none;border-radius:12px;background:var(--chip-bg);font-size:11px;color:var(--sub);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .item-media .thumb img{width:100%;height:100%;object-fit:contain}
+/* v2026-12-16-fix2：照片載入前先蓋灰框文字，載入成功才把圖蓋上來；失敗（onerror 移除 img）就留在灰框 */
+.item-media .thumb .thumb-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.item-media .thumb .thumb-img{position:relative;width:100%;height:100%;object-fit:contain}
 .item-media .info{display:flex;flex-direction:column;gap:8px;min-width:0}
 .item-media .fullname{font-size:16px;font-weight:700}
 .item-media .fullname .spec{font-size:13px;font-weight:400;color:var(--sub)}
@@ -91,8 +94,13 @@ footer.action-bar{margin-top:auto;background:#fff;border-top:1px solid var(--lin
 .remark-box .line{font-size:15px;line-height:1.5}
 
 /* p.html 專屬 */
-.product-photo{width:100%;aspect-ratio:4/3;border-radius:14px;background:var(--chip-bg);font-size:13px;color:var(--sub);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.product-photo{width:100%;aspect-ratio:4/3;border-radius:14px;background:var(--chip-bg);font-size:13px;color:var(--sub);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
 .product-photo img{width:100%;height:100%;object-fit:contain}
+/* v2026-12-16-fix2：照片載入成功（.is-loaded）才顯示，載入中／失敗維持灰框「產品照片」 */
+.product-photo img:not(.is-loaded){opacity:0}
+.product-photo img.is-loaded{opacity:1;position:relative;z-index:1;background:var(--chip-bg)}
+/* 版本標記（q.html／p.html 右下角，沿用 index.html 的樣式）*/
+.version-tag{position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:9999;pointer-events:none;font-size:10px;color:#8A93A6;background:rgba(255,255,255,.8);padding:2px 6px;border-radius:999px;border:1px solid #E3E7EF}
 .hero-section{background:#fff;padding:18px;display:flex;flex-direction:column;gap:12px}
 .hero-section h1{margin:0;font-size:24px;font-weight:900;line-height:1.3}
 .hero-sub{font-size:14px;color:var(--sub)}

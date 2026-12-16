@@ -161,10 +161,31 @@
     return workerBase() + path;
   }
 
+  // v2026-12-16-fix2：產品照片網址組裝（q.html 卡片縮圖／p.html 大圖共用）。
+  // 背景（以程式碼確認，非抓真實回應）：GET /api/q/:token/product/:檔名（worker.js
+  // handleQuotePublic 產品分支）只展開產品 JSON 並覆寫價格四項，沒有帶 產品ID、
+  // 也沒有補 產品圖片（產品 JSON 的 產品圖片 欄位本來就是空的／不存在），所以
+  // p.html 直接讀 p.產品圖片 永遠是空的 → 灰框。清單端點 GET /api/q/:token 的品項
+  // 有正確的 產品ID（這張報價單上那個規格）與 產品圖片（/product-photo/<產品ID>.jpg）。
+  // 因此：產品圖片 有值先用它；沒有就用 產品ID 組 /product-photo/<產品ID>.jpg，
+  // 再經 resolveUrl() 接上 Worker origin。產品ID 格式保護（只允許短英數代碼）避免
+  // 把 mock 的資料夾名（中文檔名）誤當 SKU 組出假網址。
+  function photoUrl(item) {
+    if (!item || typeof item !== 'object') return '';
+    const direct = String(item.產品圖片 || '').trim();
+    if (direct) return resolveUrl(direct);
+    const pid = String(item.產品ID || '').trim();
+    if (pid && pid.length <= 32 && /^[A-Za-z0-9_-]+$/.test(pid)) {
+      return resolveUrl('/product-photo/' + encodeURIComponent(pid) + '.jpg');
+    }
+    return '';
+  }
+
   window.QuoteAPI = {
     isMock,
     calc,
     resolveUrl,
+    photoUrl,
     getQuote(token) {
       if (isMock) return mockGetQuote();
       return realFetch('/api/q/' + encodeURIComponent(token)).then((q) => {

@@ -12,7 +12,7 @@
 <!-- <meta property="og:image" content="./assets/og-logo.png"> -->
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="./shared/style.css">
+<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix2">
 </head>
 <body>
 
@@ -29,8 +29,8 @@
   </div>
 </div>
 
-<script src="./shared/api.js"></script>
-<script src="./shared/watermark.js"></script>
+<script src="./shared/api.js?v=2026-12-16-fix2"></script>
+<script src="./shared/watermark.js?v=2026-12-16-fix2"></script>
 <script>
 'use strict';
 
@@ -68,9 +68,28 @@ function storeProfitOf(item) {
     : null;
 }
 
+// v2026-12-16-fix2：卡片縮圖。產品圖片 有值就用；空的就用 產品ID 組
+// /product-photo/<產品ID>.jpg（經 QuoteAPI.photoUrl 接上 Worker 網址）；
+// 載入失敗（onerror）才把 <img> 移除、露出「產品圖」灰框佔位。
+function thumbHtml(item) {
+  const src = QuoteAPI.photoUrl(item);
+  if (!src) return '產品圖';
+  return `<span class="thumb">
+    <span class="thumb-ph">產品圖</span>
+    <img class="thumb-img" src="${escapeHtml(src)}" alt="" loading="lazy"
+         onerror="this.remove()">
+  </span>`;
+}
+
 function itemCardHtml(item, token) {
   const id = (item.檔名 || item.產品ID + '.json').replace(/\.json$/i, '');
-  const href = `p.html?t=${encodeURIComponent(token)}&id=${encodeURIComponent(id)}`;
+  // v2026-12-16-fix2：多帶 &pid=<這張報價單上那個規格的產品ID>，讓 p.html 組
+  // /product-photo/<pid>.jpg（產品端點不會回 產品ID／產品圖片，見 shared/api.js 的 photoUrl 說明）。
+  // 沒有 產品ID 時（例如 mock 資料的中文資料夾名）就不帶，避免 p.html 誤用。
+  const pid = String(item.產品ID || '').trim();
+  const pidQuery = (pid && pid.length <= 32 && /^[A-Za-z0-9_-]+$/.test(pid))
+    ? `&pid=${encodeURIComponent(pid)}` : '';
+  const href = `p.html?t=${encodeURIComponent(token)}&id=${encodeURIComponent(id)}${pidQuery}`;
   const origin = originLabel(item.產地);
   const tags = (item.特色標籤 || []).map((t) => `<span class="dash-chip">${escapeHtml(t)}</span>`).join('');
   const giftHtml = item.搭贈
@@ -85,7 +104,7 @@ function itemCardHtml(item, token) {
         ${origin ? `<span class="badge-outline">${escapeHtml(origin)}</span>` : ''}
       </div>
       <div class="item-media">
-        <div class="thumb">${item.產品圖片 ? `<img src="${escapeHtml(QuoteAPI.resolveUrl(item.產品圖片))}" alt="">` : '產品圖'}</div>
+        <div class="thumb">${thumbHtml(item)}</div>
         <div class="info">
           <span class="fullname">${escapeHtml(item.品名)}<span class="spec">　${escapeHtml(item.顯示規格 || '')}</span></span>
           <div class="feature-row">${tags}</div>
@@ -159,6 +178,14 @@ if (!token) {
       }
     });
 }
+
+// 版本標記（v2026-12-16-fix2）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
+(function () {
+  var tag = document.createElement('div');
+  tag.className = 'version-tag';
+  tag.textContent = 'v2026-12-16-fix2';
+  document.body.appendChild(tag);
+})();
 </script>
 </body>
 </html>

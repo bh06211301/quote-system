@@ -12,7 +12,7 @@
 <!-- <meta property="og:image" content="./assets/og-logo.png"> -->
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="./shared/style.css">
+<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix2">
 </head>
 <body>
 
@@ -28,14 +28,19 @@
   </div>
 </div>
 
-<script src="./shared/api.js"></script>
-<script src="./shared/watermark.js"></script>
+<script src="./shared/api.js?v=2026-12-16-fix2"></script>
+<script src="./shared/watermark.js?v=2026-12-16-fix2"></script>
 <script>
 'use strict';
 
 const qs = new URLSearchParams(location.search);
 const token = qs.get('t') || '';
 const productId = qs.get('id') || '';
+// v2026-12-16-fix2：q.html 連結帶來的 &pid= —— 這張報價單上那個規格的產品ID
+// （同一份產品 JSON 共用多個規格時，例如富美樂B錠 50粒=6ES、100粒=6C，要用這張單上的
+// 那個規格，不是 JSON 的第一個）。產品端點不會回 產品ID／產品圖片，所以照片網址要靠它組。
+const pidParam = String(qs.get('pid') || '').trim();
+const isCodeId = (s) => !!s && s.length <= 32 && /^[A-Za-z0-9_-]+$/.test(s);
 const appEl = document.getElementById('app');
 const contentEl = document.getElementById('content');
 const backHref = `q.html?t=${encodeURIComponent(token)}${QuoteAPI.isMock ? '&mock=1' : ''}`;
@@ -135,13 +140,25 @@ function storeProfitOf(p) {
     : null;
 }
 
+// v2026-12-16-fix2：產品照片。產品圖片 有值就用；空的就用「這張報價單上那個規格」的
+// 產品ID 組 /product-photo/<產品ID>.jpg（經 QuoteAPI.photoUrl → resolveUrl 接上 Worker 網址）。
+// 產品ID 來源優先序：連結 &pid=（q.html 帶）＞ 產品端點回的 產品ID（目前不會回，留作 Worker 補欄位後自動生效）。
+function productPhotoHtml(p) {
+  const pid = isCodeId(pidParam) ? pidParam : (isCodeId(String(p.產品ID || '').trim()) ? String(p.產品ID).trim() : '');
+  const src = QuoteAPI.photoUrl({ 產品圖片: p.產品圖片, 產品ID: pid });
+  if (!src) return '';
+  return `<img src="${escapeHtml(src)}" alt="" loading="lazy"
+           onload="this.classList.add('is-loaded')"
+           onerror="this.closest('.product-photo').classList.add('photo-failed');this.remove()">`;
+}
+
 function render(p) {
   const videoSrc = youtubeEmbedSrc(p.影片);
   const storeProfit = storeProfitOf(p);
   contentEl.outerHTML = `
     <div id="content">
       <section class="hero-section">
-        <div class="product-photo">${p.產品圖片 ? `<img src="${escapeHtml(QuoteAPI.resolveUrl(p.產品圖片))}" alt="">` : '產品照片'}</div>
+        <div class="product-photo">產品照片${productPhotoHtml(p)}</div>
         <div class="quote-tags">
           ${p.產地 ? `<span class="badge-outline">${escapeHtml(p.產地.split('（')[0])}</span>` : ''}
           ${p.顯示規格 ? `<span class="badge-outline faint">${escapeHtml(p.顯示規格)}</span>` : ''}
@@ -210,6 +227,14 @@ if (!token || !productId) {
       }
     });
 }
+
+// 版本標記（v2026-12-16-fix2）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
+(function () {
+  var tag = document.createElement('div');
+  tag.className = 'version-tag';
+  tag.textContent = 'v2026-12-16-fix2';
+  document.body.appendChild(tag);
+})();
 </script>
 </body>
 </html>
