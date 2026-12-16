@@ -12,7 +12,7 @@
 <!-- <meta property="og:image" content="./assets/og-logo.png"> -->
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix3">
+<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix4">
 </head>
 <body>
 
@@ -29,8 +29,8 @@
   </div>
 </div>
 
-<script src="./shared/api.js?v=2026-12-16-fix3"></script>
-<script src="./shared/watermark.js?v=2026-12-16-fix3"></script>
+<script src="./shared/api.js?v=2026-12-16-fix4"></script>
+<script src="./shared/watermark.js?v=2026-12-16-fix4"></script>
 <script>
 'use strict';
 
@@ -69,14 +69,16 @@ function storeProfitOf(item) {
 }
 
 // v2026-12-16-fix2：卡片縮圖。產品圖片 有值就用；空的就用 產品ID 組
-// /product-photo/<產品ID>.jpg（經 QuoteAPI.photoUrl 接上 Worker 網址）；
-// 載入失敗（onerror）才把 <img> 移除、露出「產品圖」灰框佔位。
+// /product-photo/<產品ID>.jpg（經 QuoteAPI.photoUrl 接上 Worker 網址）。
+// v2026-12-16-fix4：縮圖框底色改白色、contain 置中完整顯示（見 shared/style.css）；
+// 載入成功才給容器加 .is-loaded 隱藏「產品圖」佔位，載入失敗（onerror 移除 img）維持佔位顯示。
 function thumbHtml(item) {
   const src = QuoteAPI.photoUrl(item);
   if (!src) return '產品圖';
   return `<span class="thumb">
     <span class="thumb-ph">產品圖</span>
     <img class="thumb-img" src="${escapeHtml(src)}" alt="" loading="lazy"
+         onload="this.closest('.thumb').classList.add('is-loaded')"
          onerror="this.remove()">
   </span>`;
 }
@@ -200,11 +202,11 @@ if (!token) {
     });
 }
 
-// 版本標記（v2026-12-16-fix3）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
+// 版本標記（v2026-12-16-fix4）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
 (function () {
   var tag = document.createElement('div');
   tag.className = 'version-tag';
-  tag.textContent = 'v2026-12-16-fix3';
+  tag.textContent = 'v2026-12-16-fix4';
   document.body.appendChild(tag);
 })();
 </script>

@@ -78,11 +78,14 @@ footer.action-bar{margin-top:auto;background:#fff;border-top:1px solid var(--lin
 .item-top-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .item-top-row .pname{font-size:19px;font-weight:900}
 .item-media{display:flex;gap:12px}
-.item-media .thumb{width:96px;height:96px;flex:none;border-radius:12px;background:var(--chip-bg);font-size:11px;color:var(--sub);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
-.item-media .thumb img{width:100%;height:100%;object-fit:contain}
-/* v2026-12-16-fix2：照片載入前先蓋灰框文字，載入成功才把圖蓋上來；失敗（onerror 移除 img）就留在灰框 */
+.item-media .thumb{width:96px;height:96px;flex:none;border-radius:12px;background:#fff;font-size:11px;color:var(--sub);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.item-media .thumb img{width:100%;height:100%;object-fit:contain;object-position:center;background:#fff}
+/* v2026-12-16-fix4：照片框底色改白色（跟卡片白底相同），contain 置中完整顯示不裁切，
+   左右留白是白色不是灰邊；「產品圖」佔位只在載入中／失敗時顯示（容器 .is-loaded 後隱藏），
+   載入失敗由 q.html onerror 移除 img，佔位文字繼續顯示。 */
 .item-media .thumb .thumb-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-.item-media .thumb .thumb-img{position:relative;width:100%;height:100%;object-fit:contain}
+.item-media .thumb.is-loaded .thumb-ph{display:none}
+.item-media .thumb .thumb-img{position:relative;width:100%;height:100%;object-fit:contain;object-position:center;background:#fff}
 .item-media .info{display:flex;flex-direction:column;gap:8px;min-width:0}
 .item-media .fullname{font-size:16px;font-weight:700}
 .item-media .fullname .spec{font-size:13px;font-weight:400;color:var(--sub)}
@@ -94,11 +97,15 @@ footer.action-bar{margin-top:auto;background:#fff;border-top:1px solid var(--lin
 .remark-box .line{font-size:15px;line-height:1.5}
 
 /* p.html 專屬 */
-.product-photo{width:100%;aspect-ratio:4/3;border-radius:14px;background:var(--chip-bg);font-size:13px;color:var(--sub);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
-.product-photo img{width:100%;height:100%;object-fit:contain}
-/* v2026-12-16-fix2：照片載入成功（.is-loaded）才顯示，載入中／失敗維持灰框「產品照片」 */
+.product-photo{width:100%;aspect-ratio:4/3;border-radius:14px;background:#fff;font-size:13px;color:var(--sub);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.product-photo img{width:100%;height:100%;object-fit:contain;object-position:center;background:#fff}
+/* v2026-12-16-fix4：照片框底色改白色（跟 hero-section 白底相同），contain 置中完整顯示不裁切，
+   左右留白是白色不是灰邊；「產品照片」佔位只在載入中／失敗時顯示，載入成功（容器 .is-loaded）後隱藏。
+   載入失敗由 p.html onerror 加 .photo-failed 並移除 img，佔位文字繼續顯示在白框上。 */
+.product-photo .photo-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.product-photo.is-loaded .photo-ph{display:none}
 .product-photo img:not(.is-loaded){opacity:0}
-.product-photo img.is-loaded{opacity:1;position:relative;z-index:1;background:var(--chip-bg)}
+.product-photo img.is-loaded{opacity:1;position:relative;z-index:1;background:#fff}
 /* v2026-12-16-fix3：依 pid 對應到的那一個規格（p.html 價格區上方／q.html 卡片資訊區）*/
 .spec-line{font-size:15px;font-weight:900;color:var(--blue)}
 .spec-hint{font-size:12px;font-weight:700;color:var(--amber-text);background:var(--amber-bg);border-radius:8px;padding:4px 8px}

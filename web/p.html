@@ -12,7 +12,7 @@
 <!-- <meta property="og:image" content="./assets/og-logo.png"> -->
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix3">
+<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix4">
 </head>
 <body>
 
@@ -28,8 +28,8 @@
   </div>
 </div>
 
-<script src="./shared/api.js?v=2026-12-16-fix3"></script>
-<script src="./shared/watermark.js?v=2026-12-16-fix3"></script>
+<script src="./shared/api.js?v=2026-12-16-fix4"></script>
+<script src="./shared/watermark.js?v=2026-12-16-fix4"></script>
 <script>
 'use strict';
 
@@ -147,8 +147,10 @@ function productPhotoHtml(p) {
   const pid = isCodeId(pidParam) ? pidParam : (isCodeId(String(p.產品ID || '').trim()) ? String(p.產品ID).trim() : '');
   const src = QuoteAPI.photoUrl({ 產品圖片: p.產品圖片, 產品ID: pid });
   if (!src) return '';
+  // v2026-12-16-fix4：載入成功才給容器加 .is-loaded（隱藏「產品照片」佔位，見 shared/style.css），
+  // 載入中／失敗（.photo-failed）維持佔位文字。
   return `<img src="${escapeHtml(src)}" alt="" loading="lazy"
-           onload="this.classList.add('is-loaded')"
+           onload="this.classList.add('is-loaded');this.closest('.product-photo').classList.add('is-loaded')"
            onerror="this.closest('.product-photo').classList.add('photo-failed');this.remove()">`;
 }
 
@@ -179,7 +181,7 @@ function render(p, resolvedSpec) {
   contentEl.outerHTML = `
     <div id="content">
       <section class="hero-section">
-        <div class="product-photo">產品照片${productPhotoHtml(p)}</div>
+        <div class="product-photo"><span class="photo-ph">產品照片</span>${productPhotoHtml(p)}</div>
         <div class="quote-tags">
           ${p.產地 ? `<span class="badge-outline">${escapeHtml(p.產地.split('（')[0])}</span>` : ''}
           ${spec.text ? `<span class="badge-outline faint">${escapeHtml(spec.text)}</span>` : ''}
@@ -253,11 +255,11 @@ if (!token || !productId) {
     });
 }
 
-// 版本標記（v2026-12-16-fix3）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
+// 版本標記（v2026-12-16-fix4）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
 (function () {
   var tag = document.createElement('div');
   tag.className = 'version-tag';
-  tag.textContent = 'v2026-12-16-fix3';
+  tag.textContent = 'v2026-12-16-fix4';
   document.body.appendChild(tag);
 })();
 </script>
