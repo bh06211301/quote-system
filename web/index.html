@@ -94,7 +94,8 @@
   .calc-col{display:flex;flex-direction:column}
   .calc-col .lbl{font-size:11px;color:var(--sub)}
   .calc-col .val{font-size:16px;font-weight:700}
-  .calc-col .val.profit{font-weight:900;color:var(--green)}
+  .calc-col .val.suggested{font-size:20px;font-weight:900}
+  .calc-col .val.profit{font-size:20px;font-weight:900;color:var(--green)}
   .last-hint{font-size:12px;color:var(--sub)}
   .add-product-btn{min-height:52px;border:2px dashed #9FB3DB;background:#fff;color:var(--blue);border-radius:14px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
   .contract-chip{border:1px solid var(--card-line);background:#fff;border-radius:8px;min-height:36px;padding:0 10px;font-size:13px;cursor:pointer}
@@ -155,7 +156,7 @@
 <body>
 
 <div class="app-frame" id="app"></div>
-<div class="version-tag">v2026-12-16-fix7</div>
+<div class="version-tag">v2026-12-16-fix8</div>
 
 <script>
 // 舊分享連結相容：#<span>/</span>q/<token>（舊版 shareQuote() 產生的 hash 連結）自動轉到
@@ -228,6 +229,14 @@ function parseGift(giftText) {
   const m = t.match(/^(\d+)\s*\+\s*(\d+)$/);
   if (!m) return { buy: 1, free: 0 };
   return { buy: Number(m[1]), free: Number(m[2]) };
+}
+// 毛利%（2026-12-16 使用者確認，fix8）：毛利% = (建議售價 − 進價) ÷ 建議售價 × 100，四捨五入到整數。
+// 進價與建議售價都用「這一列產品（該包裝）自己的數字」：進價＝畫面可編輯的進價、建議售價＝該包裝的 suggestedPrice。
+// 分母是建議售價（不是進價），不用搭贈折算的實際成本。
+function marginPct(price, suggestedPrice) {
+  const sell = Number(suggestedPrice);
+  if (!sell || isNaN(sell) || isNaN(Number(price))) return null;
+  return Math.round(((sell - Number(price)) / sell) * 100);
 }
 // 實際成本＝進價×買量÷(買量＋贈量)；price 必須是「畫面上顯示、使用者可修改的那個進價」，不能是批發價或其他值。
 function actualCost(price, giftText) {
@@ -432,7 +441,7 @@ function renderEditScreen() {
     return { product, it };
   });
 
-  let totalProfit = 0;
+  let totalPrice = 0;
   let totalSuggested = 0;
 
   const itemHtml = ({ product, it }) => {
@@ -441,8 +450,9 @@ function renderEditScreen() {
     const displayPrice = Number(it.price) || wholesale; // 成本一定要用畫面上這個可編輯的進價算，不能用原始批發價
     const changed = displayPrice !== wholesale;
     const cost = actualCost(displayPrice, it.gift);
-    const profit = suggested - cost;
-    totalProfit += profit;
+    // 毛利%：用可編輯的進價與該包裝建議售價計算，不用搭贈折算的實際成本（fix8）
+    const margin = marginPct(displayPrice, suggested);
+    totalPrice += displayPrice;
     totalSuggested += suggested;
     const giftOn = (g) => (g === '無' ? it.gift === '' : it.gift === g);
     const prevHint = it._prevHint;
@@ -471,15 +481,16 @@ function renderEditScreen() {
         </div>
         <div class="calc-row">
           <div class="calc-col"><span class="lbl">實際成本</span><span class="val">${fmtMoney(cost)}</span></div>
-          <div class="calc-col"><span class="lbl">建議售價</span><span class="val">${product.suggestedPrice == null ? '—' : fmtMoney(product.suggestedPrice)}</span></div>
-          <div class="calc-col"><span class="lbl">每盒毛利</span><span class="val profit">${fmtMoney(profit)}</span></div>
+          <div class="calc-col"><span class="lbl">建議售價</span><span class="val suggested">${product.suggestedPrice == null ? '—' : fmtMoney(product.suggestedPrice)}</span></div>
+          <div class="calc-col"><span class="lbl">毛利</span><span class="val profit">${margin == null ? '—' : margin + '%'}</span></div>
         </div>
         ${prevHint ? `<span class="last-hint">上次報給這家：${fmtMoney(prevHint.price)}・${prevHint.gift ? prevHint.gift : '無搭贈'}（${state.lastQuote ? state.lastQuote.date : ''}）</span>` : ''}
       </article>`;
   };
 
   const itemsHtml = items.map(itemHtml).join('');
-  const avgMargin = totalSuggested ? Math.round((totalProfit / totalSuggested) * 100) : 0;
+  // 平均毛利%：同公式套在總進價／總建議售價上（不是各品毛利%相加平均）
+  const avgMargin = totalSuggested ? Math.round(((totalSuggested - totalPrice) / totalSuggested) * 100) : 0;
 
   return `
     <div class="screen active" id="screen-edit">
@@ -819,8 +830,8 @@ function currentItems() {
     const gift = it.gift || '';
     const price = Number(it.price) || wholesale; // 跟編輯畫面同一個數字：用畫面上的進價，不是批發價
     const cost = actualCost(price, gift);
-    const profit = suggested - cost;
-    return { product, price, gift, cost, profit };
+    const margin = marginPct(price, suggested);
+    return { product, price, gift, cost, margin };
   });
 }
 
@@ -988,7 +999,7 @@ function renderTableCanvas(items, storeName, quoteNo, note, qrImage, loadedImage
   ctx.fillText('進價', W - 420, y + 30);
   ctx.fillText('搭贈', W - 300, y + 30);
   ctx.fillText('實際成本', W - 180, y + 30);
-  ctx.fillText('每盒毛利', W - 56, y + 30);
+  ctx.fillText('毛利', W - 56, y + 30);
   ctx.textAlign = 'left';
   y += 46;
   items.forEach((row, i) => {
@@ -1008,7 +1019,7 @@ function renderTableCanvas(items, storeName, quoteNo, note, qrImage, loadedImage
     ctx.fillStyle = '#1B2333'; ctx.font = '400 22px "Noto Sans TC", sans-serif';
     ctx.fillText(String(fmtMoney(row.cost)), W - 180, y + 56);
     ctx.fillStyle = '#11763D'; ctx.font = '900 24px "Noto Sans TC", sans-serif';
-    ctx.fillText(String(fmtMoney(row.profit)), W - 56, y + 56);
+    ctx.fillText(row.margin == null ? '—' : row.margin + '%', W - 56, y + 56);
     ctx.textAlign = 'left';
     y += rowH;
   });
@@ -1222,14 +1233,14 @@ function drawCard(ctx, row, x, y, cardW, layout, loadedImages) {
   }
   cy += layout.middleH + layout.gap;
 
-  // 價格區：進價／搭贈／每盒毛利
+  // 價格區：進價／搭贈／毛利%（fix8），建議售價在下方小字行以同等醒目字級顯示（見本函式末尾）
   ctx.fillStyle = '#FFF8D6';
   roundRect(ctx, x + 16, cy, cardW - 32, layout.priceBoxH, 10); ctx.fill();
   const col1 = x + 30, col2 = x + cardW * 0.42, col3 = x + cardW * 0.68;
   ctx.fillStyle = '#5A6478'; ctx.font = '400 15px "Noto Sans TC", sans-serif';
   ctx.fillText('進價', col1, cy + 26);
   ctx.fillText('搭贈', col2, cy + 26);
-  ctx.fillText('每盒毛利', col3, cy + 26);
+  ctx.fillText('毛利', col3, cy + 26);
   ctx.fillStyle = '#C2253D'; ctx.font = '900 34px "Noto Sans TC", sans-serif';
   ctx.fillText(String(fmtMoney(row.price)), col1, cy + 66);
   if (row.gift) {
@@ -1244,12 +1255,22 @@ function drawCard(ctx, row, x, y, cardW, layout, loadedImages) {
     ctx.fillText('—', col2, cy + 62);
   }
   ctx.fillStyle = '#11763D'; ctx.font = '900 28px "Noto Sans TC", sans-serif';
-  ctx.fillText(String(fmtMoney(row.profit)), col3, cy + 66);
+  ctx.fillText(row.margin == null ? '—' : row.margin + '%', col3, cy + 66);
   cy += layout.priceBoxH + layout.gap;
 
-  ctx.fillStyle = '#5A6478'; ctx.font = '400 15px "Noto Sans TC", sans-serif';
+  // 建議售價（fix8 放大）：量好「建議售價 X」這段的寬度後再接實際成本，讓建議售價數字以 22px 粗體醒目顯示
   const suggestedLabel = row.product.suggestedPrice == null ? '—' : fmtMoney(row.product.suggestedPrice);
-  ctx.fillText(`建議售價 ${suggestedLabel}・搭贈後實際成本 ${fmtMoney(row.cost)}`, x + layout.padX, cy + 16);
+  const suggestedPrefix = '建議售價 ';
+  ctx.fillStyle = '#5A6478'; ctx.font = '400 15px "Noto Sans TC", sans-serif';
+  ctx.fillText(suggestedPrefix, x + layout.padX, cy + 16);
+  const suggestedW = ctx.measureText(suggestedPrefix).width;
+  ctx.font = '900 22px "Noto Sans TC", sans-serif';
+  ctx.fillStyle = '#1B2333';
+  ctx.fillText(suggestedLabel, x + layout.padX + suggestedW, cy + 16);
+  const suggestedLabelW = ctx.measureText(suggestedLabel).width;
+  ctx.font = '400 15px "Noto Sans TC", sans-serif';
+  ctx.fillStyle = '#5A6478';
+  ctx.fillText(`・搭贈後實際成本 ${fmtMoney(row.cost)}`, x + layout.padX + suggestedW + suggestedLabelW, cy + 16);
 }
 
 function renderCardCanvas(items, storeName, quoteNo, note, qrImage, loadedImages) {

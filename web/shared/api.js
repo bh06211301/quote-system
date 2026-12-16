@@ -63,23 +63,26 @@
     return { buy: parseInt(m[1], 10), gift: parseInt(m[2], 10) };
   }
 
-  // 店家毛利＝建議售價－報價單價（批發價），四捨五入到元。
+  // 毛利%（2026-12-16 使用者確認，fix8）：(建議售價 − 報價單價) ÷ 建議售價 × 100，四捨五入到整數。
   // 一定要用報價單價算，不可用搭贈折算的實際成本；實際成本與業務內部毛利是店家不可見欄位
   // （2026-12-16 使用者確認），不得出現在 /api/q/* 回應或店家頁資料裡。
+  // giftStr 參數保留只是不讓呼叫端改太多，毛利% 不使用搭贈；分母是建議售價，不是進價。
   function calc(price, giftStr, suggestedPrice) {
-    const storeProfit = (price != null && suggestedPrice != null && !isNaN(Number(price)) && !isNaN(Number(suggestedPrice)))
-      ? Math.round(Number(suggestedPrice) - Number(price))
+    const sell = Number(suggestedPrice);
+    const storeMarginPct = (price != null && suggestedPrice != null && sell && !isNaN(sell) && !isNaN(Number(price)))
+      ? Math.round(((sell - Number(price)) / sell) * 100)
       : null;
-    return { storeProfit };
+    return { storeMarginPct };
   }
 
   // 舊版 Worker 回應可能還帶著實際成本／毛利（用實際成本算的業務內部毛利）：進到頁面資料前一律剝除；
-  // 店家毛利缺值時用同一公式（建議售價－報價單價）兜底補算，讓新舊 Worker 並存期也不會數字對不上。
+  // 舊版「店家毛利」金額欄一併刪除——店家頁（q.html／p.html）改用建議售價與報價單價即時重算毛利%，
+  // 不再吃金額欄位，讓新舊 Worker 並存期也不會數字對不上、單位混淆。
   function sanitizePublicItem(item) {
     if (!item || typeof item !== 'object') return item;
     delete item.實際成本;
     delete item.毛利;
-    if (item.店家毛利 == null) item.店家毛利 = calc(item.報價單價, item.搭贈, item.建議售價).storeProfit;
+    delete item.店家毛利;
     return item;
   }
 
@@ -103,8 +106,10 @@
     { id: '葉黃素-新葉黃素第二代膠囊(易晶明)', price: 480, gift: '10+1' },
     { id: '葡萄糖胺-諾立維他鈣', price: 500, gift: '12+1' },
     { id: '檸檬酸鈣-新勇力優鈣', price: 380, gift: '' },
-    { id: 'b-50維他命-富美樂B錠(富維康B-50)', 產品ID: '6ES', price: 280, gift: '' },
-    { id: 'b-50維他命-富美樂B錠(富維康B-50)', 產品ID: '6C', price: 400, gift: '' }
+    // fix8：兩個包裝各帶自己這包的建議售價（6ES=50粒 550、6C=100粒 900），
+    // 毛利% 驗證才會正確：6ES (550-280)/550=49%、6C (900-400)/900=56%。產品 JSON 只有單一建議售價（550），不能拿來算 6C。
+    { id: 'b-50維他命-富美樂B錠(富維康B-50)', 產品ID: '6ES', price: 280, gift: '', suggestedPrice: 550 },
+    { id: 'b-50維他命-富美樂B錠(富維康B-50)', 產品ID: '6C', price: 400, gift: '', suggestedPrice: 900 }
   ];
   // mock 版「產品清單」中這兩個規格的顯示規格（對應真實 /api/quote/products 每個產品ID 一列）
   const MOCK_PRODUCT_SPEC_ROWS = [
@@ -116,7 +121,8 @@
     return Promise.all(
       MOCK_ITEMS.map((it) =>
         loadDetail(it.id).then((d) => {
-          const { storeProfit } = calc(it.price, it.gift, d.建議售價);
+          // fix8：建議售價優先用該包裝在 MOCK_ITEMS 自帶的 suggestedPrice，產品 JSON 單一值留作 fallback
+          const sell = it.suggestedPrice != null ? it.suggestedPrice : d.建議售價;
           return {
             產品ID: it.產品ID || it.id,
             檔名: it.id + '.json',
@@ -126,8 +132,7 @@
             特色標籤: d.特色標籤 || [],
             報價單價: it.price,
             搭贈: it.gift,
-            建議售價: d.建議售價,
-            店家毛利: storeProfit,
+            建議售價: sell,
             產品圖片: ''
           };
         })
@@ -148,12 +153,13 @@
       || MOCK_ITEMS.find((it) => it.id === id);
     if (!item) return Promise.reject(notFound());
     return loadDetail(item.id).then((d) => {
-      const { storeProfit } = calc(item.price, item.gift, d.建議售價);
+      // fix8：建議售價用該包裝自帶值（無 pid 時第一筆同 id 品項）；階段二再改成真實端點依 pid 回傳
+      const sell = item.suggestedPrice != null ? item.suggestedPrice : d.建議售價;
       return sanitizePublicItem(Object.assign({}, d, {
         報價單價: item.price,
         搭贈: item.gift,
-        建議售價: d.建議售價,
-        店家毛利: storeProfit
+        建議售價: sell,
+        毛利百分比: calc(item.price, item.gift, sell).storeMarginPct
       }));
     });
   }

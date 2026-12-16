@@ -12,7 +12,7 @@
 <!-- <meta property="og:image" content="./assets/og-logo.png"> -->
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix5">
+<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix8">
 </head>
 <body>
 
@@ -29,7 +29,7 @@
   </div>
 </div>
 
-<script src="./shared/api.js?v=2026-12-16-fix5"></script>
+<script src="./shared/api.js?v=2026-12-16-fix8"></script>
 <script src="./shared/watermark.js?v=2026-12-16-fix5"></script>
 <script>
 'use strict';
@@ -60,12 +60,14 @@ function parseContractTag(remark) {
   return { tag: m ? `簽約 ${m[1]}萬・回饋${m[2]}%` : null, lines };
 }
 
-// 店家毛利＝建議售價－報價單價（批發價），四捨五入；API 沒帶時用同一公式兜底，絕不用實際成本算
-function storeProfitOf(item) {
-  if (item.店家毛利 != null) return item.店家毛利;
-  return (item.建議售價 != null && item.報價單價 != null)
-    ? Math.round(Number(item.建議售價) - Number(item.報價單價))
-    : null;
+// 毛利%（2026-12-16 使用者確認，fix8）：(建議售價 − 報價單價) ÷ 建議售價 × 100，四捨五入到整數。
+// API 回的「店家毛利」若是舊版金額（整數元），不直接沿用，一律用上面這條公式重算成百分比；絕不用進價當分母、不用搭贈折算。
+function storeMarginPctOf(item) {
+  if (item.建議售價 == null || item.報價單價 == null) return null;
+  const sell = Number(item.建議售價);
+  const price = Number(item.報價單價);
+  if (!sell || isNaN(sell) || isNaN(price)) return null;
+  return Math.round(((sell - price) / sell) * 100);
 }
 
 // v2026-12-16-fix2：卡片縮圖。產品圖片 有值就用；空的就用 產品ID 組
@@ -107,7 +109,7 @@ function itemCardHtml(item, token, specFromList) {
   const giftHtml = item.搭贈
     ? `<span class="gift-val">${escapeHtml(item.搭贈)}</span>`
     : `<span class="gift-none">—</span>`;
-  const storeProfit = storeProfitOf(item);
+  const storeMarginPct = storeMarginPctOf(item);
 
   return `
     <a class="item-link" href="${href}">
@@ -126,8 +128,8 @@ function itemCardHtml(item, token, specFromList) {
       </div>
       <div class="price-grid">
         <div class="col"><span class="lbl">批發價</span><span class="val">${item.報價單價.toLocaleString()}</span></div>
-        <div class="col"><span class="lbl">建議售價</span><span class="val plain">${item.建議售價 != null ? item.建議售價.toLocaleString() : '—'}</span></div>
-        <div class="col"><span class="lbl">店家毛利</span><span class="val" style="color:var(--green)">${storeProfit != null ? storeProfit.toLocaleString() : '—'}</span></div>
+        <div class="col"><span class="lbl">建議售價</span><span class="val plain suggested">${item.建議售價 != null ? item.建議售價.toLocaleString() : '—'}</span></div>
+        <div class="col"><span class="lbl">毛利</span><span class="val" style="color:var(--green)">${storeMarginPct != null ? storeMarginPct + '%' : '—'}</span></div>
         ${item.搭贈 ? `<div class="col"><span class="lbl">搭贈</span>${giftHtml}</div>` : ''}
       </div>
       <div class="item-sub-row">
@@ -202,11 +204,11 @@ if (!token) {
     });
 }
 
-// 版本標記（v2026-12-16-fix5）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
+// 版本標記（v2026-12-16-fix8）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
 (function () {
   var tag = document.createElement('div');
   tag.className = 'version-tag';
-  tag.textContent = 'v2026-12-16-fix5';
+  tag.textContent = 'v2026-12-16-fix8';
   document.body.appendChild(tag);
 })();
 </script>

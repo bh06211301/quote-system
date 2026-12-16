@@ -49,6 +49,8 @@ main.body-scroll{flex:1;overflow-y:auto}
 .price-grid .lbl{font-size:11px;color:var(--sub)}
 .price-grid .val{font-size:24px;font-weight:900;color:var(--red);line-height:1.15}
 .price-grid .val.plain{font-size:18px;font-weight:700;color:var(--ink)}
+/* fix8：建議售價放大到約 20px／900 粗體，與進價、搭贈同等醒目（q.html／p.html 共用，p.html 階段二沿用同一 class）*/
+.price-grid .val.suggested{font-size:20px;font-weight:900;color:var(--ink)}
 .price-grid .gift-val{font-size:16px;font-weight:900;color:#fff;background:var(--red);border-radius:6px;padding:0 7px;display:inline-block}
 .price-grid .gift-none{font-size:14px;color:var(--faint)}
 
@@ -167,6 +169,7 @@ footer.action-bar{margin-top:auto;background:#fff;border-top:1px solid var(--lin
   .item-media .thumb{width:112px;height:112px}
   .price-grid .val{font-size:28px}
   .price-grid .val.plain{font-size:22px}
+  .price-grid .val.suggested{font-size:24px}
   .hero-section{padding:24px 28px}
   .product-hero-grid{display:grid;grid-template-columns:45% 55%;gap:28px;align-items:start}
   .product-hero-left{display:block;min-width:0;background:#fff}
@@ -189,6 +192,7 @@ footer.action-bar{margin-top:auto;background:#fff;border-top:1px solid var(--lin
   .quote-items .price-grid{padding:8px;gap:4px}
   .quote-items .price-grid .val{font-size:20px;letter-spacing:-.5px}
   .quote-items .price-grid .val.plain{font-size:17px}
+  .quote-items .price-grid .val.suggested{font-size:18px}
   .quote-items .price-grid .gift-val{white-space:nowrap;font-size:13px;padding:0 5px}
   .quote-items .price-grid .col{min-width:0}
   .quote-items .item-media .fullname{font-size:15px}
