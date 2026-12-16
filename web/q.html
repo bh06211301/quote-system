@@ -12,11 +12,11 @@
 <!-- <meta property="og:image" content="./assets/og-logo.png"> -->
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix4">
+<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix5">
 </head>
 <body>
 
-<div class="app-frame" id="app">
+<div class="app-frame quote-frame" id="app">
   <header class="brand-bar">
     <div class="brand">
       <span class="zh">穎昱生技</span>
@@ -29,8 +29,8 @@
   </div>
 </div>
 
-<script src="./shared/api.js?v=2026-12-16-fix4"></script>
-<script src="./shared/watermark.js?v=2026-12-16-fix4"></script>
+<script src="./shared/api.js?v=2026-12-16-fix5"></script>
+<script src="./shared/watermark.js?v=2026-12-16-fix5"></script>
 <script>
 'use strict';
 
@@ -202,11 +202,11 @@ if (!token) {
     });
 }
 
-// 版本標記（v2026-12-16-fix4）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
+// 版本標記（v2026-12-16-fix5）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
 (function () {
   var tag = document.createElement('div');
   tag.className = 'version-tag';
-  tag.textContent = 'v2026-12-16-fix4';
+  tag.textContent = 'v2026-12-16-fix5';
   document.body.appendChild(tag);
 })();
 </script>

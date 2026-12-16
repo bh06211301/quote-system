@@ -12,11 +12,11 @@
 <!-- <meta property="og:image" content="./assets/og-logo.png"> -->
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix4">
+<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix5">
 </head>
 <body>
 
-<div class="app-frame" id="app">
+<div class="app-frame product-frame" id="app">
   <header class="back-bar" id="backBar">
     <a class="back-link" id="backLink" href="q.html">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
@@ -28,8 +28,8 @@
   </div>
 </div>
 
-<script src="./shared/api.js?v=2026-12-16-fix4"></script>
-<script src="./shared/watermark.js?v=2026-12-16-fix4"></script>
+<script src="./shared/api.js?v=2026-12-16-fix5"></script>
+<script src="./shared/watermark.js?v=2026-12-16-fix5"></script>
 <script>
 'use strict';
 
@@ -181,20 +181,26 @@ function render(p, resolvedSpec) {
   contentEl.outerHTML = `
     <div id="content">
       <section class="hero-section">
-        <div class="product-photo"><span class="photo-ph">產品照片</span>${productPhotoHtml(p)}</div>
-        <div class="quote-tags">
-          ${p.產地 ? `<span class="badge-outline">${escapeHtml(p.產地.split('（')[0])}</span>` : ''}
-          ${spec.text ? `<span class="badge-outline faint">${escapeHtml(spec.text)}</span>` : ''}
-        </div>
-        <h1>${escapeHtml(titleText)}</h1>
-        ${p.一句話定位 ? `<span class="hero-sub">${escapeHtml(p.一句話定位)}</span>` : ''}
-        ${specLineHtml}
-        ${specHintHtml}
-        <div class="price-grid">
-          <div class="col"><span class="lbl">批發價</span><span class="val">${p.報價單價.toLocaleString()}</span></div>
-          <div class="col"><span class="lbl">建議售價</span><span class="val plain">${p.建議售價 != null ? p.建議售價.toLocaleString() : '—'}</span></div>
-          <div class="col"><span class="lbl">店家毛利</span><span class="val" style="color:var(--green)">${storeProfit != null ? storeProfit.toLocaleString() : '—'}</span></div>
-          ${p.搭贈 ? `<div class="col"><span class="lbl">搭贈</span><span class="val plain" style="color:var(--red)">${escapeHtml(p.搭贈)}</span></div>` : ''}
+        <div class="product-hero-grid">
+          <div class="product-hero-left">
+            <div class="product-photo"><span class="photo-ph">產品照片</span>${productPhotoHtml(p)}</div>
+          </div>
+          <div class="product-hero-right">
+            <div class="quote-tags">
+              ${p.產地 ? `<span class="badge-outline">${escapeHtml(p.產地.split('（')[0])}</span>` : ''}
+              ${spec.text ? `<span class="badge-outline faint">${escapeHtml(spec.text)}</span>` : ''}
+            </div>
+            <h1>${escapeHtml(titleText)}</h1>
+            ${p.一句話定位 ? `<span class="hero-sub">${escapeHtml(p.一句話定位)}</span>` : ''}
+            ${specLineHtml}
+            ${specHintHtml}
+            <div class="price-grid">
+              <div class="col"><span class="lbl">批發價</span><span class="val">${p.報價單價.toLocaleString()}</span></div>
+              <div class="col"><span class="lbl">建議售價</span><span class="val plain">${p.建議售價.toLocaleString()}</span></div>
+              <div class="col"><span class="lbl">店家毛利</span><span class="val" style="color:var(--green)">${storeProfit != null ? storeProfit.toLocaleString() : '—'}</span></div>
+              ${p.搭贈 ? `<div class="col"><span class="lbl">搭贈</span><span class="val plain" style="color:var(--red)">${escapeHtml(p.搭贈)}</span></div>` : ''}
+            </div>
+          </div>
         </div>
       </section>
       <main class="body-scroll">
@@ -255,11 +261,11 @@ if (!token || !productId) {
     });
 }
 
-// 版本標記（v2026-12-16-fix4）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
+// 版本標記（v2026-12-16-fix5）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
 (function () {
   var tag = document.createElement('div');
   tag.className = 'version-tag';
-  tag.textContent = 'v2026-12-16-fix4';
+  tag.textContent = 'v2026-12-16-fix5';
   document.body.appendChild(tag);
 })();
 </script>

@@ -147,3 +147,50 @@ footer.action-bar{margin-top:auto;background:#fff;border-top:1px solid var(--lin
 .compare-head{display:grid;grid-template-columns:2fr 1fr 1fr;font-size:12px;color:var(--sub);padding-bottom:6px;border-bottom:1px solid var(--line);gap:4px}
 .compare-head .us{text-align:center;color:var(--blue);font-weight:700}
 .compare-head .them{text-align:center}
+
+/* v2026-12-16-fix5：電腦版排版（寬度 >=900px 才套用；手機版維持上方既有規則不變）。
+   只改排版與 CSS，不改價格／規格／照片的資料邏輯。 */
+.product-hero-grid{display:contents}
+.product-hero-left,.product-hero-right{display:contents}
+@media (min-width:900px){
+  .app-frame.quote-frame{max-width:960px}
+  .app-frame.product-frame{max-width:1100px}
+  .quote-hero{padding:24px 28px}
+  .quote-hero h1{font-size:28px}
+  .quote-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:24px 28px 28px;align-items:start}
+  .quote-items .remark-box{grid-column:1/-1}
+  /* 品名列單行省略；規格與提示文字允許在卡片內換行完整顯示，避免被截斷看不到規格 */
+  .item-link .pname{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+  .item-link .pname{min-width:0}
+  .item-link .badge-outline{flex:none}
+  .item-link .info{min-width:0}
+  .item-media .thumb{width:112px;height:112px}
+  .price-grid .val{font-size:28px}
+  .price-grid .val.plain{font-size:22px}
+  .hero-section{padding:24px 28px}
+  .product-hero-grid{display:grid;grid-template-columns:45% 55%;gap:28px;align-items:start}
+  .product-hero-left{display:block;min-width:0;background:#fff}
+  .product-hero-right{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .product-hero-right h1{font-size:30px}
+  .product-hero-right .price-grid{grid-template-columns:repeat(4,minmax(0,1fr));padding:14px 16px}
+  .product-hero-right .price-grid .val{font-size:32px}
+  .product-hero-right .price-grid .val.plain{font-size:26px}
+  .product-hero-right .price-grid .lbl{font-size:13px}
+  .product-hero-left .product-photo{aspect-ratio:auto;height:420px;background:#fff}
+  .product-hero-left .product-photo img{width:100%;height:100%;object-fit:contain;object-position:center;background:#fff}
+  .main-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:24px 28px 28px;align-items:start}
+  .main-sections .section-card{min-width:0}
+  .main-sections .section-card:has(.video-wrap){grid-column:1/-1}
+  .action-bar .btn{max-width:320px;margin:0 auto}
+}
+@media (min-width:1100px){
+  .quote-items{grid-template-columns:repeat(3,minmax(0,1fr))}
+  /* 三欄卡片較窄，價格字級與間距收小避免「1,020」與搭贈欄重疊 */
+  .quote-items .price-grid{padding:8px;gap:4px}
+  .quote-items .price-grid .val{font-size:20px;letter-spacing:-.5px}
+  .quote-items .price-grid .val.plain{font-size:17px}
+  .quote-items .price-grid .gift-val{white-space:nowrap;font-size:13px;padding:0 5px}
+  .quote-items .price-grid .col{min-width:0}
+  .quote-items .item-media .fullname{font-size:15px}
+  .quote-items .item-media .thumb{width:96px;height:96px}
+}
