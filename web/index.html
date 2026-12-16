@@ -128,11 +128,13 @@
   .history-status.revoked{color:var(--faint);background:#EEF1F6}
   .revoke-btn{align-self:flex-end;font-size:12px;color:var(--red);background:none;border:none;cursor:pointer;padding:4px}
   .empty-hint{color:var(--sub);font-size:14px;text-align:center;padding:40px 16px}
+  .version-tag{position:fixed;right:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:9999;pointer-events:none;font-size:10px;color:#8A93A6;background:rgba(255,255,255,.8);padding:2px 6px;border-radius:999px;border:1px solid #E3E7EF}
 </style>
 </head>
 <body>
 
 <div class="app-frame" id="app"></div>
+<div class="version-tag">v2026-12-16-fix1 · base 408717c</div>
 
 <script>
 // 舊分享連結相容：#<span>/</span>q/<token>（舊版 shareQuote() 產生的 hash 連結）自動轉到
@@ -182,7 +184,16 @@ const GIFT_PRESETS = ['無', '6+1', '10+1', '12+1', '24+2'];
 const el = document.getElementById('app');
 
 function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+// 距離顯示：null / undefined / 空字串 / 字串 "null"、"undefined" / 非數字一律顯示「—」，
+// 不再出現「null km」或「undefined km」（字串 "null" 用 isNaN 判斷雖會擋下，但空字串 "" 會被誤判成 0）。
+function fmtDistance(v) {
+  if (v == null) return '—';
+  const t = String(v).trim();
+  if (!t || t.toLowerCase() === 'null' || t.toLowerCase() === 'undefined') return '—';
+  const n = Number(t);
+  return Number.isFinite(n) ? `${n.toFixed(1)} km` : '—';
 }
 function fmtMoney(n) { return Number(n).toLocaleString('zh-TW'); }
 function todayStr() {
@@ -231,9 +242,7 @@ async function loadStores() {
 function renderStoreScreen() {
   const s = state.stores || { today: [], nearby: [] };
   const rowHtml = (store) => {
-    const dist = store.distance != null && !isNaN(store.distance)
-      ? `${Number(store.distance).toFixed(1)} km`
-      : '—';
+    const dist = fmtDistance(store.distance);
     return `
     <button class="store-row" data-store="${escapeHtml(store.id)}">
       <div style="flex:1;display:flex;flex-direction:column;gap:3px;min-width:0">
@@ -345,10 +354,15 @@ function renderProductScreen() {
 
 /* ---------------- 編輯報價畫面 ---------------- */
 function itemDefault(product) {
+  if (!product) return { price: 0, gift: '', _prevHint: null };
   const prev = state.lastQuote && state.lastQuote.items.find((i) => i.productId === product.id);
   return { price: product.wholesalePrice || 0, gift: '' , _prevHint: prev };
 }
 function ensureItems() {
+  // 殘留選取若指向已不存在的產品（例如先前店家帶入的上次報價品項，但產品已下架），直接剔除，
+  // 不讓 renderEditScreen 讀到 undefined 的 product 拋錯（症狀：點店家沒反應）。
+  const knownIds = new Set((state.products || []).map((p) => p.id));
+  if (knownIds.size) state.selectedIds = state.selectedIds.filter((id) => knownIds.has(id));
   state.selectedIds.forEach((id) => {
     if (!state.items[id]) {
       const product = state.products.find((p) => p.id === id);
@@ -362,7 +376,7 @@ function ensureItems() {
 
 function renderEditScreen() {
   ensureItems();
-  const store = state.store;
+  const store = state.store || { name: '', type: '開發中', stage: '', address: '' };
   const items = state.selectedIds.map((id) => {
     const product = state.products.find((p) => p.id === id);
     const it = state.items[id];
@@ -411,7 +425,7 @@ function renderEditScreen() {
           <div class="calc-col"><span class="lbl">建議售價</span><span class="val">${product.suggestedPrice == null ? '—' : fmtMoney(product.suggestedPrice)}</span></div>
           <div class="calc-col"><span class="lbl">每盒毛利</span><span class="val profit">${fmtMoney(profit)}</span></div>
         </div>
-        ${prevHint ? `<span class="last-hint">上次報給這家：${fmtMoney(prevHint.price)}・${prevHint.gift ? prevHint.gift : '無搭贈'}（${state.lastQuote.date}）</span>` : ''}
+        ${prevHint ? `<span class="last-hint">上次報給這家：${fmtMoney(prevHint.price)}・${prevHint.gift ? prevHint.gift : '無搭贈'}（${state.lastQuote ? state.lastQuote.date : ''}）</span>` : ''}
       </article>`;
   };
 
@@ -565,11 +579,19 @@ function bindEvents() {
     btn.addEventListener('click', async () => {
       const id = btn.getAttribute('data-store');
       const all = [...(state.stores.today || []), ...(state.stores.nearby || [])];
-      state.store = all.find((s) => s.id === id);
-      state.lastQuote = await QuoteAPI.getLastQuote(id);
-      if (state.lastQuote && !state.selectedIds.length) {
+      const found = all.find((s) => s.id === id);
+      if (!found) { alert('找不到這家店的資料，請重新整理後再試一次。'); return; }
+      // 換店家時一律清除前一家殘留的選取與上次報價，避免 state.items 裡的 _prevHint
+      // 串到新店家（新店家無上次報價時，renderEditScreen 讀 state.lastQuote.date 會拋錯，
+      // 表現就是「點了沒反應」；有報價紀錄的店家因 lastQuote 非 null 反而看起來正常）。
+      state.store = found;
+      state.lastQuote = null;
+      state.selectedIds = [];
+      state.items = {};
+      try { state.lastQuote = await QuoteAPI.getLastQuote(id); }
+      catch (e) { state.lastQuote = null; /* 查上次報價失敗不阻擋進入新增報價畫面 */ }
+      if (state.lastQuote) {
         state.selectedIds = state.lastQuote.items.map((i) => i.productId);
-        state.items = {};
         state.lastQuote.items.forEach((i) => {
           state.items[i.productId] = { price: i.price, gift: i.gift, _prevHint: i };
         });
