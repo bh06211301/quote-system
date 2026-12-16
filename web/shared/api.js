@@ -116,6 +116,12 @@
     { 產品ID: '6ES', 顯示規格: '50粒', 包裝: '' },
     { 產品ID: '6C', 顯示規格: '100粒', 包裝: '' }
   ];
+  // fix9：mock 版依 pid 查那個包裝價格的對照列（對應真實 /api/quote/products 每列的批發單價／建議售價）。
+  // 6ES：進價 280、建議 550 → 49%；6C：進價 400、建議 900 → 56%。
+  const MOCK_PRODUCT_PRICING_ROWS = [
+    { 產品ID: '6ES', 檔名: 'b-50維他命-富美樂B錠(富維康B-50)', 顯示規格: '50粒', 批發單價: 111, 建議售價: 550 },
+    { 產品ID: '6C', 檔名: 'b-50維他命-富美樂B錠(富維康B-50)', 顯示規格: '100粒', 批發單價: 222, 建議售價: 900 }
+  ];
 
   function mockGetQuote() {
     return Promise.all(
@@ -212,7 +218,12 @@
   function loadProductSpecRows() {
     if (!productSpecRowsPromise) {
       productSpecRowsPromise = isMock
-        ? Promise.resolve(MOCK_PRODUCT_SPEC_ROWS)
+        // 規格列與價格列用產品ID合併，讓 getProductSpec／getProductPricing 共用同一份 mock 快取
+        // （真實模式一份 /api/quote/products 回應本來就同時帶這三個欄位）。
+        ? Promise.resolve(MOCK_PRODUCT_SPEC_ROWS.map((r) => {
+            const pricing = MOCK_PRODUCT_PRICING_ROWS.find((x) => x.產品ID === r.產品ID);
+            return pricing ? Object.assign({}, r, pricing) : r;
+          }))
         : realFetch('/api/quote/products').then((res) => (res && res.products) || []).catch(() => null);
     }
     return productSpecRowsPromise;
@@ -231,12 +242,36 @@
     });
   }
 
+  // fix9：依 &pid=（這張報價單上那個包裝的產品ID）查該包裝的批發價／建議售價。
+  // 產品詳細端點（/api/q/:token/product/:檔名）只能依檔名取到報價單上第一個同檔名品項的價格
+  // （Worker 尚未依 pid 選列），同一產品第 2 個包裝點進去會拿到第一個包裝的數字；
+  // 因此 p.html 改用這支查詢覆寫價格列——批發價取自 /api/quote/products 該 pid 列，
+  // 建議售價同列，沒有就退回產品 JSON／端點原本的 建議售價。查不到回 null 不拋錯。
+  // mock 模式改讀 MOCK_PRODUCT_PRICING_ROWS，結果與 loadProductSpecRows 共用同一份快取 promise。
+  function getProductPricing(pid) {
+    const want = String(pid || '').trim();
+    if (!want) return Promise.resolve(null);
+    return loadProductSpecRows().then((rows) => {
+      if (!rows) return null;
+      const row = rows.find((r) => String(r.產品ID || '').trim() === want);
+      if (!row) return null;
+      const num = (v) => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v);
+      return {
+        產品ID: want,
+        批發價: num(row.批發單價),
+        建議售價: num(row.建議售價),
+        顯示規格: cleanSpecText(row.顯示規格) || cleanSpecText(row.包裝) || null
+      };
+    });
+  }
+
   window.QuoteAPI = {
     isMock,
     calc,
     resolveUrl,
     photoUrl,
     getProductSpec,
+    getProductPricing,
     getQuote(token) {
       if (isMock) return mockGetQuote();
       return realFetch('/api/q/' + encodeURIComponent(token)).then((q) => {
@@ -247,7 +282,12 @@
     },
     getProduct(token, fileNameOrId, pid) {
       if (isMock) return mockGetProduct(fileNameOrId.replace(/\.json$/i, ''), pid);
-      return realFetch('/api/q/' + encodeURIComponent(token) + '/product/' + encodeURIComponent(fileNameOrId))
+      // fix9：把 &pid=（這張報價單上那個包裝的產品ID）帶給真實端點 ?pid=。
+      // 目前 Worker 尚未讀此參數（仍依檔名取第一個同檔名品項），未來 Worker 補上依 pid 選列後自動生效；
+      // 現在先由 p.html 呼叫 getProductPricing(pid) 覆寫價格列，兩條路徑並存不會重複覆寫錯誤。
+      const pidText = String(pid || '').trim();
+      const pidQuery = pidText ? ('?pid=' + encodeURIComponent(pidText)) : '';
+      return realFetch('/api/q/' + encodeURIComponent(token) + '/product/' + encodeURIComponent(fileNameOrId) + pidQuery)
         .then((p) => sanitizePublicItem(p));
     }
   };

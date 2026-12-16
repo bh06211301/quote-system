@@ -12,7 +12,7 @@
 <!-- <meta property="og:image" content="./assets/og-logo.png"> -->
 
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
-<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix5">
+<link rel="stylesheet" href="./shared/style.css?v=2026-12-16-fix9">
 </head>
 <body>
 
@@ -28,7 +28,7 @@
   </div>
 </div>
 
-<script src="./shared/api.js?v=2026-12-16-fix5"></script>
+<script src="./shared/api.js?v=2026-12-16-fix9"></script>
 <script src="./shared/watermark.js?v=2026-12-16-fix5"></script>
 <script>
 'use strict';
@@ -132,12 +132,43 @@ function compareSectionHtml(cmp) {
     </section>`;
 }
 
-// 店家毛利＝建議售價－報價單價（批發價），四捨五入；API 沒帶時用同一公式兜底，絕不用實際成本算
-function storeProfitOf(p) {
-  if (p.店家毛利 != null) return p.店家毛利;
-  return (p.建議售價 != null && p.報價單價 != null)
-    ? Math.round(Number(p.建議售價) - Number(p.報價單價))
-    : null;
+// 毛利%（2026-12-16 使用者確認，fix9）：(建議售價 − 報價單價) ÷ 建議售價 × 100，四捨五入到整數。
+// 價格列用上面 resolvePriceRow() 定案的那個包裝數字計算；絕不用進價當分母、不用搭贈折算、不用實際成本。
+function storeMarginPctOf(price, suggestedPrice) {
+  if (suggestedPrice == null || price == null) return null;
+  const sell = Number(suggestedPrice);
+  const cost = Number(price);
+  if (!sell || isNaN(sell) || isNaN(cost)) return null;
+  return Math.round(((sell - cost) / sell) * 100);
+}
+
+// fix9：定案這頁要顯示的價格列數字（都是「連結 &pid= 指向的那個包裝」）。
+// 優先序（不猜測）：
+//  1) 報價單品項（getQuote 依 pid 找到的那筆）→ 批發價用該筆 報價單價、搭贈用該筆 搭贈
+//     （搭贈與實際報價單價都在「客戶報價」表逐列上，產品清單沒有；這是同包裝多列時唯一正確來源）。
+//  2) &pid= 在產品清單查到的該包裝價格（批發價／建議售價）→ 補上該筆沒有的欄位（主要是建議售價）。
+//  3) 都沒有（沒有 pid、查不到或報價單讀取失敗）→ 用產品端點原本回的 報價單價／建議售價／搭贈。
+function resolvePriceRow(p, pricing, quoteItem) {
+  const num = (v) => (v == null || v === '' || isNaN(Number(v))) ? null : Number(v);
+  const fromEndpoint = {
+    wholesale: num(p.報價單價),
+    suggested: num(p.建議售價),
+    gift: p.搭贈 || ''
+  };
+  const fromQuoteItem = quoteItem ? {
+    wholesale: num(quoteItem.報價單價),
+    gift: quoteItem.搭贈 || ''
+  } : null;
+  return {
+    wholesale: (fromQuoteItem && fromQuoteItem.wholesale != null) ? fromQuoteItem.wholesale
+      : (pricing && pricing.批發價 != null) ? pricing.批發價
+      : fromEndpoint.wholesale,
+    suggested: (pricing && pricing.建議售價 != null) ? pricing.建議售價
+      : num(quoteItem && quoteItem.建議售價) != null ? num(quoteItem.建議售價)
+      : fromEndpoint.suggested,
+    gift: quoteItem ? fromQuoteItem.gift : fromEndpoint.gift,
+    source: quoteItem ? 'quoteItem' : (pricing ? 'pid' : 'endpoint')
+  };
 }
 
 // v2026-12-16-fix2：產品照片。產品圖片 有值就用；空的就用「這張報價單上那個規格」的
@@ -165,9 +196,11 @@ function resolveSpec(p, specFromList) {
   return { text: fallback, exact: false, fallback };
 }
 
-function render(p, resolvedSpec) {
+function render(p, resolvedSpec, pricing, quoteItem, quoteData) {
   const videoSrc = youtubeEmbedSrc(p.影片);
-  const storeProfit = storeProfitOf(p);
+  // fix9：價格列數字定案（pid 包裝優先）＋毛利%用同一組數字計算
+  const priceRow = resolvePriceRow(p, pricing || null, quoteItem || null);
+  const storeMarginPct = storeMarginPctOf(priceRow.wholesale, priceRow.suggested);
   const spec = resolvedSpec || resolveSpec(p, null);
   const titleText = spec.exact && spec.text
     ? `${p.產品名稱}・${spec.text}`
@@ -195,10 +228,10 @@ function render(p, resolvedSpec) {
             ${specLineHtml}
             ${specHintHtml}
             <div class="price-grid">
-              <div class="col"><span class="lbl">批發價</span><span class="val">${p.報價單價.toLocaleString()}</span></div>
-              <div class="col"><span class="lbl">建議售價</span><span class="val plain">${p.建議售價.toLocaleString()}</span></div>
-              <div class="col"><span class="lbl">店家毛利</span><span class="val" style="color:var(--green)">${storeProfit != null ? storeProfit.toLocaleString() : '—'}</span></div>
-              ${p.搭贈 ? `<div class="col"><span class="lbl">搭贈</span><span class="val plain" style="color:var(--red)">${escapeHtml(p.搭贈)}</span></div>` : ''}
+              <div class="col"><span class="lbl">批發價</span><span class="val">${priceRow.wholesale != null ? priceRow.wholesale.toLocaleString() : '—'}</span></div>
+              <div class="col"><span class="lbl">建議售價</span><span class="val plain suggested">${priceRow.suggested != null ? priceRow.suggested.toLocaleString() : '—'}</span></div>
+              <div class="col"><span class="lbl">毛利</span><span class="val" style="color:var(--green)">${storeMarginPct != null ? storeMarginPct + '%' : '—'}</span></div>
+              ${priceRow.gift ? `<div class="col"><span class="lbl">搭贈</span><span class="val plain" style="color:var(--red)">${escapeHtml(priceRow.gift)}</span></div>` : ''}
             </div>
           </div>
         </div>
@@ -233,9 +266,14 @@ function render(p, resolvedSpec) {
     });
   }
 
-  QuoteAPI.getQuote(token).then((q) => {
-    renderWatermark(appEl, `僅供 ${q.店名} 參考　${q.日期}`);
-  }).catch(() => {});
+  // fix9：主流程已先讀過整張報價單（找 pid 那筆品項），浮水印直接用同一份資料，不重打一次
+  if (quoteData) {
+    renderWatermark(appEl, `僅供 ${quoteData.店名} 參考　${quoteData.日期}`);
+  } else {
+    QuoteAPI.getQuote(token).then((q) => {
+      renderWatermark(appEl, `僅供 ${q.店名} 參考　${q.日期}`);
+    }).catch(() => {});
+  }
 }
 
 function renderState(msg, sub) {
@@ -251,7 +289,20 @@ if (!token || !productId) {
   QuoteAPI.getProduct(token, productId, pidParam)
     // v2026-12-16-fix3：先依 &pid= 查這張單上那個規格的確切顯示規格，查不到才退回
     // 產品 JSON 原本的顯示規格／規格 並在畫面提示重新從報價單點進來（見上方 resolveSpec）。
-    .then((p) => QuoteAPI.getProductSpec(pidParam).then((specFromList) => render(p, resolveSpec(p, specFromList))))
+    // fix9：同步依 &pid= 查那個包裝的批發價／建議售價（getProductPricing）＋整張報價單裡 pid 那筆品項
+    // （getQuote 逐筆帶 產品ID／報價單價／搭贈，是取該包裝搭贈的正確來源），價格列改用該包裝數字＋毛利%
+    // （見上方 resolvePriceRow／storeMarginPctOf）；報價單讀不到時退回前兩層，不擋詳細頁顯示。
+    .then((p) => Promise.all([
+      QuoteAPI.getProductSpec(pidParam).catch(() => null),
+      QuoteAPI.getProductPricing(pidParam).catch(() => null),
+      QuoteAPI.getQuote(token).catch(() => null)
+    ]).then(([specFromList, pricing, quoteData]) => {
+      const wantPid = String(pidParam || '').trim();
+      const quoteItem = (quoteData && wantPid)
+        ? (quoteData.品項 || []).find((it) => String(it.產品ID || '').trim() === wantPid) || null
+        : null;
+      render(p, resolveSpec(p, specFromList), pricing, quoteItem, quoteData);
+    }))
     .catch((err) => {
       if (err && err.status === 404) {
         renderState('此報價已失效，請聯絡業務');
@@ -261,11 +312,11 @@ if (!token || !productId) {
     });
 }
 
-// 版本標記（v2026-12-16-fix5）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
+// 版本標記（v2026-12-16-fix9）：右下角小標籤，方便手機實測確認有沒有吃到新版快取
 (function () {
   var tag = document.createElement('div');
   tag.className = 'version-tag';
-  tag.textContent = 'v2026-12-16-fix5';
+  tag.textContent = 'v2026-12-16-fix9';
   document.body.appendChild(tag);
 })();
 </script>
