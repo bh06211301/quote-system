@@ -185,10 +185,9 @@ function productPhotoHtml(p) {
            onerror="this.closest('.product-photo').classList.add('photo-failed');this.remove()">`;
 }
 
-// v2026-12-16-fix3：這張報價單上那個規格的顆粒數／包裝文字。
-// 優先用 &pid= 對應的產品ID 去產品清單（/api/quote/products）查「顯示規格」
-// （沒有的話同列「包裝」），見 shared/api.js 的 QuoteAPI.getProductSpec()；
-// 找不到才退回產品 JSON 原本的「顯示規格」「規格」（可能是「50粒／100粒」
+// v2026-12-16-fix3：這張報價單上該規格的顯示規格文字。
+// 優先用 &pid= 對應的產品ID 去產品清單（/api/quote/products）查「顯示規格」；
+// 找不到才退回產品 JSON 原本的「顯示規格」（可能是「50粒／100粒」
 // 這種共用多規格字串），畫面上同時提示「請重新從報價單點進來」，絕不猜測哪一種。
 function resolveSpec(p, specFromList) {
   const fallback = String(p.顯示規格 || p.規格 || '').trim();
@@ -316,7 +315,7 @@ if (!token || !productId) {
 (function () {
   var tag = document.createElement('div');
   tag.className = 'version-tag';
-  tag.textContent = 'v2026-12-16-fix9';
+  tag.textContent = 'v2026-12-17-fix11';
   document.body.appendChild(tag);
 })();
 </script>

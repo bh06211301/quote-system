@@ -113,10 +113,10 @@
   ];
   // mock 版「產品清單」中這兩個規格的顯示規格（對應真實 /api/quote/products 每個產品ID 一列）
   const MOCK_PRODUCT_SPEC_ROWS = [
-    { 產品ID: '6ES', 顯示規格: '50粒', 包裝: '' },
-    { 產品ID: '6C', 顯示規格: '100粒', 包裝: '' }
+    { 產品ID: '6ES', 顯示規格: '50粒' },
+    { 產品ID: '6C', 顯示規格: '100粒' }
   ];
-  // fix9：mock 版依 pid 查那個包裝價格的對照列（對應真實 /api/quote/products 每列的批發單價／建議售價）。
+  // fix9：mock 版依 pid 查該產品ID價格的對照列（對應真實 /api/quote/products 每列的批發單價／建議售價）。
   // 6ES：進價 280、建議 550 → 49%；6C：進價 400、建議 900 → 56%。
   const MOCK_PRODUCT_PRICING_ROWS = [
     { 產品ID: '6ES', 檔名: 'b-50維他命-富美樂B錠(富維康B-50)', 顯示規格: '50粒', 批發單價: 111, 建議售價: 550 },
@@ -208,8 +208,8 @@
 
   // v2026-12-16-fix3：依「這張報價單上那個規格的產品ID」查它確切的顯示規格。
   // 優先序（不猜測）：
-  // 1) GET /api/quote/products 裡該 產品ID 的「顯示規格」，沒有就用同列「包裝」；
-  //    （Worker 目前每列產品ID 回 顯示規格，包裝欄尚未回傳，容錯讀取、之後補欄位自動生效）
+  // 1) GET /api/quote/products 裡該 產品ID 的「顯示規格」；
+  //    （Worker 每列產品ID 回 顯示規格；包裝欄不在資料中）
   // 2) 都沒有時回 null，由呼叫端退回顯示產品 JSON 原本的顯示規格／規格 文字
   //    （那可能是「50粒／100粒」這種共用多規格字串）並提示重新從報價單點進來。
   // mock 模式改讀 MOCK_PRODUCT_SPEC_ROWS，不打任何真實端點。
@@ -238,13 +238,13 @@
       if (!rows) return null;
       const row = rows.find((r) => String(r.產品ID || '').trim() === want);
       if (!row) return null;
-      return cleanSpecText(row.顯示規格) || cleanSpecText(row.包裝) || null;
+      return cleanSpecText(row.顯示規格) || null;
     });
   }
 
-  // fix9：依 &pid=（這張報價單上那個包裝的產品ID）查該包裝的批發價／建議售價。
+  // fix9：依 &pid=（這張報價單上該產品ID的規格）查該產品ID的批發價／建議售價。
   // 產品詳細端點（/api/q/:token/product/:檔名）只能依檔名取到報價單上第一個同檔名品項的價格
-  // （Worker 尚未依 pid 選列），同一產品第 2 個包裝點進去會拿到第一個包裝的數字；
+  // （Worker 尚未依 pid 選列），同一產品有其他規格時點進去會拿到第一個規格的數字；
   // 因此 p.html 改用這支查詢覆寫價格列——批發價取自 /api/quote/products 該 pid 列，
   // 建議售價同列，沒有就退回產品 JSON／端點原本的 建議售價。查不到回 null 不拋錯。
   // mock 模式改讀 MOCK_PRODUCT_PRICING_ROWS，結果與 loadProductSpecRows 共用同一份快取 promise。
@@ -260,7 +260,7 @@
         產品ID: want,
         批發價: num(row.批發單價),
         建議售價: num(row.建議售價),
-        顯示規格: cleanSpecText(row.顯示規格) || cleanSpecText(row.包裝) || null
+        顯示規格: cleanSpecText(row.顯示規格) || null
       };
     });
   }

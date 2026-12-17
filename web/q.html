@@ -86,12 +86,12 @@ function thumbHtml(item) {
 }
 
 // v2026-12-16-fix3：這張卡片那個規格的顯示文字。優先用 &pid= 那個產品ID
-// 去產品清單查「顯示規格」（沒有就同列「包裝」），見 shared/api.js 的
+// 去產品清單查「顯示規格」（沒有的話回空），見 shared/api.js 的
 // QuoteAPI.getProductSpec()；查不到才退回品項原本的「顯示規格」（可能是
 // 「50粒／100粒」這種共用多規格字串），由呼叫端同時標示需重新點進確認。
 function specTextOf(item, specFromList) {
   if (specFromList) return { text: specFromList, exact: true };
-  return { text: String(item.顯示規格 || item.包裝 || '').trim(), exact: false };
+  return { text: String(item.顯示規格 || '').trim(), exact: false };
 }
 
 function itemCardHtml(item, token, specFromList) {
@@ -208,7 +208,7 @@ if (!token) {
 (function () {
   var tag = document.createElement('div');
   tag.className = 'version-tag';
-  tag.textContent = 'v2026-12-16-fix8';
+  tag.textContent = 'v2026-12-17-fix11';
   document.body.appendChild(tag);
 })();
 </script>
