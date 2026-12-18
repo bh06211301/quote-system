@@ -15,8 +15,8 @@ const API_BASE = ''; // 空字串＝使用假資料／本地 JSON；之後填 Wo
 (function () {
   'use strict';
 
-  const PRODUCTS_INDEX_URL = '../data/products/_index.json';
-  const PRODUCT_DETAIL_DIR = '../data/products/';
+  const PRODUCTS_INDEX_URL = './data/products/_index.json';
+  const PRODUCT_DETAIL_DIR = './data/products/';
 
   let productsCache = null;
   let productsLoadError = null;

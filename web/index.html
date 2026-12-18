@@ -158,7 +158,7 @@
 <body>
 
 <div class="app-frame" id="app"></div>
-<div class="version-tag">v2026-12-17-fix11</div>
+<div class="version-tag">v2026-12-19-fix13</div>
 
 <script>
 // 舊分享連結相容：#<span>/</span>q/<token>（舊版 shareQuote() 產生的 hash 連結）自動轉到
@@ -720,7 +720,32 @@ function bindEvents() {
   el.querySelectorAll('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => { state.productTab = btn.getAttribute('data-tab'); state.productQuery = ''; render(); });
   });
-  el.querySelector('#product-search')?.addEventListener('input', (e) => { state.productQuery = e.target.value; render(); });
+  let searchComposing = false;
+  el.querySelector('#product-search')?.addEventListener('input', (e) => {
+    state.productQuery = e.target.value;
+    if (!searchComposing) {
+      render();
+      restoreSearchInput();
+    }
+  });
+  el.querySelector('#product-search')?.addEventListener('compositionstart', (e) => {
+    searchComposing = true;
+  });
+  el.querySelector('#product-search')?.addEventListener('compositionend', (e) => {
+    searchComposing = false;
+    state.productQuery = e.target.value;
+    render();
+    restoreSearchInput();
+  });
+
+  function restoreSearchInput() {
+    const input = document.getElementById('product-search');
+    if (input) {
+      input.focus();
+      const pos = input.value.length;
+      input.setSelectionRange(pos, pos);
+    }
+  }
   el.querySelector('[data-action="select-all"]')?.addEventListener('click', () => { state.selectedIds = state.products.map((p) => p.id); render(); });
   el.querySelector('[data-action="select-last"]')?.addEventListener('click', () => {
     if (state.lastQuote) state.selectedIds = state.lastQuote.items.map((i) => i.productId);
