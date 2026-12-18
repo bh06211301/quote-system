@@ -1,6 +1,7 @@
 # quote-system — repo 是公開的，GitHub Pages 只需要 web/ 這份前端；data/appsheet/design 不公開
 # （內部資料與設計稿）
 /data/
+/data/products/
 /appsheet/
 /design/
 
