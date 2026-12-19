@@ -17,3 +17,9 @@
 /node_modules/
 .DS_Store
 Thumbs.db
+
+# 內部成本／批發價資料，不可進公開 repo
+quote-appsheet-map-data.js
+quote-products-data.js
+_appsheet_map.json
+/web/data/_internal/
